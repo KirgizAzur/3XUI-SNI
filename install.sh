@@ -14,6 +14,13 @@ NGINX_CONF="/etc/nginx/conf.d/main.conf"
 STATE_FILE="/etc/3xui-sni.conf"
 DEFAULT_PORT="9443"
 
+SCORES_PORT="${SCORES_PORT:-9444}"
+SCORES_SERVICE="3xui-sni-scores"
+SCORES_LIB="/usr/local/lib/3xui-sni"
+SCORES_DATA="/var/lib/3xui-sni"
+SCORES_UNIT="/etc/systemd/system/${SCORES_SERVICE}.service"
+SCORES_ENABLED=0
+
 DOMAIN="${DOMAIN:-}"
 PORT="${PORT:-}"
 TEMPLATE="${TEMPLATE:-}"
@@ -507,9 +514,80 @@ disable_default_site() {
     return 0
 }
 
+install_scores_service() {
+    SCORES_ENABLED=0
+    if [[ -z "$TEMPLATE_DIR" ]] || ! grep -Rqs "/api/score" "$TEMPLATE_DIR"; then
+        return 0
+    fi
+
+    step "Установка сервиса рекордов"
+    if ! command -v python3 >/dev/null 2>&1; then
+        info "Устанавливаю python3 (нужен для сервиса рекордов)..."
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 ||
+            die "Не удалось установить python3 для сервиса рекордов."
+    fi
+
+    [[ -f "${TMP_DIR}/backend/score_server.py" ]] ||
+        die "В репозитории нет backend/score_server.py."
+
+    install -d -m 0755 "$SCORES_LIB" "$SCORES_DATA"
+    install -m 0644 "${TMP_DIR}/backend/score_server.py" "${SCORES_LIB}/score_server.py"
+
+    cat >"$SCORES_UNIT" <<EOF
+[Unit]
+Description=3XUI-SNI score server (Tank City leaderboard)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 ${SCORES_LIB}/score_server.py
+Environment=TANKCITY_DATA=${SCORES_DATA}
+Environment=TANKCITY_HOST=127.0.0.1
+Environment=TANKCITY_PORT=${SCORES_PORT}
+StateDirectory=3xui-sni
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    systemctl daemon-reload
+    systemctl enable "$SCORES_SERVICE" >/dev/null 2>&1 || true
+    systemctl restart "$SCORES_SERVICE" || die "Не удалось запустить ${SCORES_SERVICE}."
+
+    local i
+    for i in {1..10}; do
+        if port_busy "$SCORES_PORT"; then
+            SCORES_ENABLED=1
+            ok "Сервис рекордов: 127.0.0.1:${SCORES_PORT}, файл ${SCORES_DATA}/scores.jsonl"
+            return 0
+        fi
+        sleep 0.5
+    done
+    warn "Сервис рекордов не отвечает: systemctl status ${SCORES_SERVICE}"
+    return 0
+}
+
 write_config() {
     step "Запись конфигурации ${NGINX_CONF}"
     local listen_extra="" http2_line=""
+    local scores_location=""
+    if [[ ${SCORES_ENABLED:-0} -eq 1 ]]; then
+        scores_location="    location /api/ {
+        proxy_pass http://127.0.0.1:${SCORES_PORT};
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_http_version 1.1;
+        client_max_body_size 4k;
+    }
+"
+    fi
     if version_ge "$NGINX_VERSION" "1.25.1"; then
         http2_line="    http2 on;"
     else
@@ -541,6 +619,7 @@ ${http2_line}
         add_header Cache-Control "no-store";
     }
 
+${scores_location}
     location = /api/contact {
         default_type application/json;
         return 200 '{"ok":true}';
@@ -601,6 +680,10 @@ EOF
 print_summary() {
     echo
     printf '%sГотово%s\n' "$C_GREEN$C_BOLD" "$C_RESET"
+    local scores_line=""
+    if [[ ${SCORES_ENABLED:-0} -eq 1 ]]; then
+        scores_line="Рекорды:      127.0.0.1:${SCORES_PORT} (/api/), файл ${SCORES_DATA}/scores.jsonl"
+    fi
     cat <<EOF
 
 Домен:        ${DOMAIN}
@@ -608,6 +691,7 @@ print_summary() {
 Каталог сайта: ${SITE_DIR}
 Nginx:        127.0.0.1:${PORT} (TLS, HTTP/2)
 Сертификат:   ${CERT_DIR}
+${scores_line}
 
 Настройки Reality в 3X-UI:
   SNI:          ${DOMAIN}
@@ -638,6 +722,15 @@ uninstall() {
         warn "${NGINX_CONF} не найден"
     fi
     rm -f "$STATE_FILE"
+
+    step "Остановка сервиса рекордов"
+    systemctl disable --now "$SCORES_SERVICE" >/dev/null 2>&1 || true
+    rm -f "$SCORES_UNIT"
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    rm -rf "$SCORES_LIB"
+    if [[ -d "$SCORES_DATA" ]]; then
+        printf 'Рекорды остались в %s — удалите вручную при необходимости.\n' "$SCORES_DATA"
+    fi
 
     if nginx -t >/dev/null 2>&1; then
         systemctl reload nginx 2>/dev/null || systemctl restart nginx || true
@@ -685,6 +778,7 @@ main() {
     check_certificate
     deploy_site
     create_pack_files
+    install_scores_service
     disable_default_site
     write_config
     test_and_reload

@@ -146,21 +146,24 @@
   function saveBest(v) { try { localStorage.setItem('tankcity.best', String(v)); } catch (e) {} }
   function loadNick() { try { return localStorage.getItem('tankcity.nick') || ''; } catch (e) { return ''; } }
   function saveNick(v) { try { localStorage.setItem('tankcity.nick', v); } catch (e) {} }
+
+  var API_SCORES = '/api/scores';
+  var API_SCORE = '/api/score';
   function loadScores() { try { var a = JSON.parse(localStorage.getItem('tankcity.scores') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function saveScores(a) { try { localStorage.setItem('tankcity.scores', JSON.stringify(a.slice(0, 8))); } catch (e) {} }
   function fmtDate(d) {
     var dd = ('0' + d.getDate()).slice(-2), mm = ('0' + (d.getMonth() + 1)).slice(-2);
     return dd + '.' + mm + '.' + d.getFullYear();
   }
-  function renderScores() {
+  function renderScores(list) {
     var body = document.getElementById('scoresBody');
     var empty = document.getElementById('scoresEmpty');
     if (!body) return;
-    var list = loadScores();
+    var rows = list || loadScores();
     body.innerHTML = '';
-    if (!list.length) { if (empty) empty.style.display = 'block'; return; }
+    if (!rows.length) { if (empty) empty.style.display = 'block'; return; }
     if (empty) empty.style.display = 'none';
-    list.forEach(function (s, i) {
+    rows.forEach(function (s, i) {
       var tr = document.createElement('tr');
       var tds = [i + 1, s.name || 'Игрок', s.score || 0, s.level || 1, s.date || ''];
       tds.forEach(function (v, k) {
@@ -172,6 +175,36 @@
       });
       body.appendChild(tr);
     });
+  }
+
+  function fetchServerScores() {
+    if (typeof fetch !== 'function') return;
+    fetch(API_SCORES + '?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.scores)) return;
+        renderScores(data.scores);
+        var top = 0;
+        for (var i = 0; i < data.scores.length; i++) {
+          var v = parseInt(data.scores[i].score, 10) || 0;
+          if (v > top) top = v;
+        }
+        if (top > best) { best = top; saveBest(best); updateHud(); }
+      })
+      .catch(function () { /* сервер недоступен — остаёмся на localStorage */ });
+  }
+
+  function postScore(entry) {
+    if (typeof fetch !== 'function') return;
+    try {
+      fetch(API_SCORE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: entry.name, score: entry.score, level: entry.level })
+      }).then(function (r) {
+        if (r && r.ok) fetchServerScores();
+      }).catch(function () {});
+    } catch (e) {}
   }
 
   /* ---------- Геометрия / столкновения ---------- */
@@ -437,14 +470,13 @@
   function newGame() {
     if (nickInput) {
       var v = nickInput.value.replace(/\s+/g, ' ').trim();
-      if (!v) {
-        if (nickErr) nickErr.textContent = 'Введите никнейм — он попадёт в таблицу рекордов.';
-        nickInput.focus();
-        return;
+      if (v) {
+        playerName = v.slice(0, 16);
+        nickInput.value = playerName;
+        saveNick(playerName);
+      } else {
+        playerName = 'Игрок';
       }
-      playerName = v.slice(0, 16);
-      nickInput.value = playerName;
-      saveNick(playerName);
     } else {
       playerName = 'Игрок';
     }
@@ -459,12 +491,14 @@
 
   function saveResult() {
     if (score > best) { best = score; saveBest(best); }
+    var entry = { name: playerName || 'Игрок', score: score, level: levelIndex + 1, date: fmtDate(new Date()) };
     var list = loadScores();
-    list.push({ name: playerName || 'Игрок', score: score, level: levelIndex + 1, date: fmtDate(new Date()) });
+    list.push(entry);
     list.sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
     saveScores(list);
-    renderScores();
+    renderScores(list);
     updateHud();
+    postScore(entry);
   }
 
   function endGame(title, text) {
@@ -505,13 +539,8 @@
   var ovBtn = document.getElementById('ovBtn');
   var nickField = document.getElementById('nickField');
   var nickInput = document.getElementById('nickInput');
-  var nickErr = document.getElementById('nickErr');
   var bannerEl = document.getElementById('banner');
   var bannerTimer = null;
-
-  if (nickInput) {
-    nickInput.addEventListener('input', function () { if (nickErr) nickErr.textContent = ''; });
-  }
 
   function showOverlay(title, text, btnLabel, handler, opts) {
     opts = opts || {};
@@ -520,7 +549,6 @@
     if (ovText) ovText.textContent = text;
     if (ovBtn) { ovBtn.textContent = btnLabel; ovBtn.onclick = handler; }
     if (nickField) nickField.style.display = opts.nick ? '' : 'none';
-    if (nickErr) nickErr.textContent = '';
     if (opts.nick && nickInput && !nickInput.value) nickInput.value = playerName || loadNick();
     overlay.classList.remove('hidden');
   }
@@ -862,8 +890,9 @@
     state = 'ready';
     setText('year', new Date().getFullYear());
     renderScores();
+    fetchServerScores();
     updateHud();
-    showOverlay('Танчики', 'Введите никнейм и нажмите «Играть». Уничтожьте вражеские танки и защитите базу.', 'Играть', newGame, { nick: true });
+    showOverlay('Танчики', 'Введите никнейм для таблицы рекордов — или оставьте поле пустым, и сыграете как «Игрок».', 'Играть', newGame, { nick: true });
     requestAnimationFrame(frame);
   }
 

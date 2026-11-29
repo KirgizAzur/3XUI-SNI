@@ -105,10 +105,6 @@ button { font: inherit; }
 }
 .overlay-card .field input:focus { border-color: var(--amber); box-shadow: 0 0 0 3px rgba(255, 181, 58, .15); }
 .overlay-card .field input::placeholder { color: var(--dim); }
-.overlay-card .overlay-err {
-  color: var(--red); font-size: 12.5px; min-height: 16px;
-  margin: 0 0 10px; text-align: left;
-}
 .banner {
   position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
   background: rgba(8, 11, 18, .9); border: 1px solid var(--line2); color: var(--amber2);
@@ -181,6 +177,7 @@ kbd {
   text-transform: uppercase; color: var(--dim); padding: 8px 10px;
   border-bottom: 1px solid var(--line);
 }
+.scores-table th:last-child { text-align: right; }
 .scores-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); color: var(--muted); }
 .scores-table td:first-child { color: var(--amber); }
 .scores-table td:last-child { color: var(--dim); text-align: right; }
