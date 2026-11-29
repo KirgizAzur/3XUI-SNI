@@ -128,6 +128,7 @@ curl -sI --resolve example.com:9443:127.0.0.1 https://example.com:9443/
 | `pixel-ping` | тест скорости PIXELPING | RU | <img src="docs/screenshots/pixel-ping.jpg" width="240"> |
 | `pixelport` | пиксельное ТВ PIXELPORT | RU | <img src="docs/screenshots/pixelport.jpg" width="240"> |
 | `meridian` | корпоративный сайт веб-студии «Меридиан» | RU | <img src="docs/screenshots/meridian.jpg" width="240"> |
+| `tankcity` | браузерная игра «Танчики» (Battle City) | RU | <img src="docs/screenshots/tankcity.jpg" width="240"> |
 
 Список всегда можно получить командой:
 
@@ -193,6 +194,15 @@ ISO9660, так что первые байты не выдают подделк�
 `200 {"ok":true}`, поэтому запрос и ответ видны в DevTools → Network, а факт
 отправки фиксируется в `access_log`. Бэкенда нет: сами данные никуда не
 сохраняются, это статическая имитация, как и весь сайт.
+
+`tankcity` — «Танчики Онлайн», браузерная аркада в духе Battle City. Поле
+13×13 клеток, разрушаемые кирпичи, стальные блоки, вода и заросли, база,
+которую нужно защитить, три уровня с растущим числом врагов. Игра полностью
+работает на клиенте: HTML5 Canvas, без внешних библиотек, шрифтов и сервера.
+Управление — стрелки или WASD, огонь — пробел; на сенсорных экранах появляется
+D-pad и кнопка «Огонь». Лучший счёт и история результатов хранятся в
+`localStorage`, звук синтезируется через WebAudio (файлов нет). Эндпоинт формы
+игровому шаблону не нужен — это чистая статика.
 
 ## Обновление и смена шаблона
 
@@ -268,7 +278,8 @@ tail -f /var/log/nginx/example.com-error.log
 ├── templates/                  статические сайты
 │   ├── pixel-ping/             PIXELPING (RU)
 │   ├── pixelport/              PIXELPORT (RU)
-│   └── meridian/               «Меридиан», корпоративный сайт (RU)
+│   ├── meridian/               «Меридиан», корпоративный сайт (RU)
+│   └── tankcity/               «Танчики», браузерная игра (RU)
 └── docs/screenshots/           превью шаблонов
 ```
 

@@ -187,6 +187,7 @@ describe_template() {
         pixel-ping) echo "тест скорости (PIXELPING), RU" ;;
         pixelport) echo "пиксельное ТВ и ретро-игры (PIXELPORT), RU" ;;
         meridian) echo "корпоративный сайт веб-студии (Меридиан), RU" ;;
+        tankcity) echo "браузерная игра «Танчики» (Battle City), RU" ;;
         *) echo "статический сайт" ;;
     esac
 }
