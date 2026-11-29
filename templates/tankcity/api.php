@@ -24,7 +24,6 @@ const MAX_LEVEL = 99;
 const MAX_NAME = 16;
 
 $DATA_FILE = __DIR__ . '/scores.json';
-$LOCK_FILE = __DIR__ . '/.scores.lock';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -141,7 +140,7 @@ if ($method === 'GET') {
         }
         respond(200, [
             'ok' => true,
-            'writable' => is_writable(__DIR__),
+            'writable' => is_writable(__DIR__) || (is_file($DATA_FILE) && is_writable($DATA_FILE)),
             'stored' => count($rows),
             'user' => $user,
             'dir' => __DIR__,
@@ -183,16 +182,16 @@ $entry = [
     'date' => date('d.m.Y'),
 ];
 
-if (!is_writable(__DIR__)) {
-    respond(500, ['error' => 'data dir not writable']);
+// Блокируем сам файл данных: отдельный lock-файл не нужен.
+// Если файл доступен на запись — открываем его; иначе открываем на чтение,
+// а обновлять будем через временный файл (нужны права на каталог).
+$canWriteInPlace = is_file($DATA_FILE) ? is_writable($DATA_FILE) : is_writable(__DIR__);
+$fp = @fopen($DATA_FILE, $canWriteInPlace ? 'c' : 'r');
+if ($fp === false) {
+    respond(500, ['error' => 'cannot open scores.json']);
 }
-
-$lock = @fopen($LOCK_FILE, 'c');
-if ($lock === false) {
-    respond(500, ['error' => 'lock failed']);
-}
-if (!flock($lock, LOCK_EX)) {
-    fclose($lock);
+if (!flock($fp, LOCK_EX)) {
+    fclose($fp);
     respond(500, ['error' => 'lock failed']);
 }
 
@@ -225,10 +224,31 @@ foreach ($rows as $row) {
 }
 
 $json = json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
-$written = ($json !== false) ? @file_put_contents($DATA_FILE, $json . "\n", LOCK_EX) : false;
-
-flock($lock, LOCK_UN);
-fclose($lock);
+$written = false;
+if ($json !== false) {
+    // 1) Обычный путь: запись прямо в открытый файл (нужны права на scores.json).
+    if ($canWriteInPlace && ftruncate($fp, 0)) {
+        rewind($fp);
+        $written = (fwrite($fp, $json . "\n") !== false);
+        fflush($fp);
+    }
+    // 2) Если файл только для чтения, но каталог доступен — пишем через
+    //    временный файл и заменяем (достаточно прав на каталог).
+    if (!$written && is_writable(__DIR__)) {
+        $tmp = $DATA_FILE . '.tmp';
+        if (@file_put_contents($tmp, $json . "\n") !== false) {
+            $written = @rename($tmp, $DATA_FILE);
+            if (!$written && @unlink($DATA_FILE)) {
+                $written = @rename($tmp, $DATA_FILE);
+            }
+            if (!$written) {
+                @unlink($tmp);
+            }
+        }
+    }
+}
+flock($fp, LOCK_UN);
+fclose($fp);
 
 if ($written === false) {
     respond(500, ['error' => 'write failed']);

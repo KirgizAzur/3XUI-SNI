@@ -233,7 +233,11 @@
         if (health.writable === false) {
           var who = health.user ? (' (пользователь ' + health.user + ')') : '';
           var dir = health.dir || 'каталог сайта';
-          setScoresStatus('PHP работает' + who + ', но каталог ' + dir + ' недоступен для записи — общие рекорды не сохранятся. Выполните на сервере: chown -R ' + (health.user || 'www-data') + ': ' + dir + '  или  chmod 775 ' + dir, 'err');
+          if (health.file && health.file_writable === false) {
+            setScoresStatus('PHP работает' + who + ', но файл scores.json недоступен для записи. Выполните на сервере: chmod 666 ' + dir + '/scores.json', 'err');
+          } else {
+            setScoresStatus('PHP работает' + who + ', но не может писать в ' + dir + '. Дайте права на папку (chown -R ' + (health.user || 'www-data') + ': ' + dir + ' или chmod 775 ' + dir + ') либо создайте файл scores.json рядом с api.php и выдайте на него chmod 666.', 'err');
+          }
         } else {
           setScoresStatus('Общие рекорды включены: scores.json на сервере.', 'ok');
         }
