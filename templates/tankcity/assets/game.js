@@ -194,7 +194,7 @@
     var best = {}, order = [];
     for (var i = 0; i < list.length; i++) {
       var s = list[i];
-      if (!s || !s.name || s.name === 'Игрок') continue;
+      if (!s || !s.name) continue;
       var item = {
         name: s.name,
         score: parseInt(s.score, 10) || 0,
