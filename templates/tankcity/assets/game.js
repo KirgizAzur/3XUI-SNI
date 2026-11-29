@@ -147,8 +147,7 @@
   function loadNick() { try { return localStorage.getItem('tankcity.nick') || ''; } catch (e) { return ''; } }
   function saveNick(v) { try { localStorage.setItem('tankcity.nick', v); } catch (e) {} }
 
-  var API_SCORES = '/api/scores';
-  var API_SCORE = '/api/score';
+  var API_URL = 'api.php';
   function loadScores() { try { var a = JSON.parse(localStorage.getItem('tankcity.scores') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function saveScores(a) { try { localStorage.setItem('tankcity.scores', JSON.stringify(a.slice(0, 8))); } catch (e) {} }
   function fmtDate(d) {
@@ -179,7 +178,7 @@
 
   function fetchServerScores() {
     if (typeof fetch !== 'function') return;
-    fetch(API_SCORES + '?t=' + Date.now(), { cache: 'no-store' })
+    fetch(API_URL + '?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (data) {
         if (!data || !Array.isArray(data.scores)) return;
@@ -197,7 +196,7 @@
   function postScore(entry) {
     if (typeof fetch !== 'function') return;
     try {
-      fetch(API_SCORE, {
+      fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: entry.name, score: entry.score, level: entry.level })
