@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PIXELPING — тест скорости интернета</title>
+<meta name="description" content="PIXELPING — проверка скорости соединения: скачивание, отдача, пинг и джиттер. Измерения идут напрямую с узла во Франкфурте.">
+<meta name="theme-color" content="#060c09">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23060c09'/%3E%3Cpath fill='%233dff9a' d='M3 3h4v2h2v3H7v2H5v3H3z'/%3E%3Cpath fill='%23ffc84a' d='M11 11h2v2h-2z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body id="top">
+<div class="crt" aria-hidden="true"></div>
+<div class="vig" aria-hidden="true"></div>
+
+<header class="hdr">
+  <div class="hdr-in">
+    <a class="brand" href="#top" aria-label="PIXELPING — на главную">
+      <svg class="brand-mark" viewBox="0 0 17 17" aria-hidden="true">
+        <rect width="17" height="17" fill="#0a1410"/>
+        <path fill="#3dff9a" d="M3 3h7v2h2v5h-2v2H6v3H3z"/>
+        <path fill="#0a1410" d="M6 5h3v2H6z"/>
+        <path fill="#ffc84a" d="M12 12h2v2h-2z"/>
+      </svg>
+      <span class="brand-name">PIXELPING</span>
+    </a>
+    <nav class="nav">
+      <a href="#test">ТЕСТ</a>
+      <a href="#history">ИСТОРИЯ</a>
+      <a href="#nodes">УЗЛЫ</a>
+    </nav>
+    <div class="chip"><span class="dot"></span> FRA-01</div>
+  </div>
+</header>
+
+<main>
+  <section class="hero" id="test">
+    <div class="panel gauge">
+      <div class="gauge-head">
+        <span class="lbl">ТЕКУЩАЯ СКОРОСТЬ</span>
+        <span class="phase" id="phase">ГОТОВ</span>
+      </div>
+
+      <div class="big-wrap">
+        <canvas id="big" class="big" width="640" height="150" aria-label="Показания скорости"></canvas>
+        <span class="unit" id="unit">МБИТ/С</span>
+      </div>
+
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="scale">
+        <span style="left:0">0</span>
+        <span style="left:10%">10</span>
+        <span style="left:22.4%">50</span>
+        <span style="left:31.6%">100</span>
+        <span style="left:54.8%">300</span>
+        <span style="left:100%;transform:translateX(-100%)">1000</span>
+      </div>
+
+      <canvas id="chart" class="chart" width="640" height="110" aria-label="График скорости"></canvas>
+      <div class="gauge-foot">
+        <span id="hint">Нажмите «Начать тест»</span>
+        <span id="clock">—</span>
+      </div>
+    </div>
+
+    <div class="panel ctrl">
+      <button class="btn btn-start" id="start">▶ НАЧАТЬ ТЕСТ</button>
+
+      <ol class="steps">
+        <li id="step-ping"><span class="step-name">Пинг</span><span class="step-val" id="stPing">—</span></li>
+        <li id="step-down"><span class="step-name">Скачивание</span><span class="step-val" id="stDown">—</span></li>
+        <li id="step-up"><span class="step-name">Отдача</span><span class="step-val" id="stUp">—</span></li>
+      </ol>
+
+      <div class="grade" id="grade">
+        <span class="grade-mark" id="gradeMark">—</span>
+        <div class="grade-text">
+          <b id="gradeTitle">СОЕДИНЕНИЕ НЕ ПРОВЕРЕНО</b>
+          <p id="gradeText">Запустите тест, чтобы увидеть оценку.</p>
+        </div>
+      </div>
+
+      <p class="ctrl-note" id="ctrlNote">Тест занимает около 10 секунд и расходует до 150 МБ трафика.</p>
+    </div>
+  </section>
+
+  <section class="stats" aria-live="polite">
+    <div class="cell"><span class="lbl">СКАЧИВАНИЕ</span><span class="val gn" id="rDown">—</span></div>
+    <div class="cell"><span class="lbl">ОТДАЧА</span><span class="val am" id="rUp">—</span></div>
+    <div class="cell"><span class="lbl">ПИНГ</span><span class="val cy" id="rPing">—</span></div>
+    <div class="cell"><span class="lbl">ДЖИТТЕР</span><span class="val" id="rJitter">—</span></div>
+  </section>
+
+  <section class="sec" id="history">
+    <div class="sec-h">
+      <span class="sec-num">01</span>
+      <h2 class="sec-title">ИСТОРИЯ</h2>
+      <span class="sec-sub">последние измерения</span>
+      <span class="sec-rule"></span>
+      <button class="btn btn-sm" id="clearHistory">ОЧИСТИТЬ</button>
+    </div>
+    <div class="panel">
+      <div class="tbl-wrap">
+        <table class="tbl" id="histTable">
+          <thead><tr><th>ВРЕМЯ</th><th>СКАЧИВАНИЕ</th><th>ОТДАЧА</th><th>ПИНГ</th><th>ДЖИТТЕР</th><th>ОЦЕНКА</th></tr></thead>
+          <tbody id="histBody"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="histEmpty">Пока пусто — история появится после первого теста и хранится в этом браузере.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="nodes">
+    <div class="sec-h">
+      <span class="sec-num">02</span>
+      <h2 class="sec-title">УЗЛЫ</h2>
+      <span class="sec-sub">откуда идёт измерение</span>
+      <span class="sec-rule"></span>
+    </div>
+    <div class="grid-2">
+      <div class="panel">
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>УЗЕЛ</th><th>ЛОКАЦИЯ</th><th>РОЛЬ</th><th>КАНАЛ</th><th>ЗАГРУЗКА</th></tr></thead>
+            <tbody>
+              <tr><td class="name">FRA-01</td><td>Франкфурт-на-Майне, DE</td><td class="role">origin</td><td>10 Гбит/с</td><td><span class="load"><i style="width:41%"></i></span>41%</td></tr>
+              <tr><td class="name">FRA-02</td><td>Франкфурт-на-Майне, DE</td><td class="role">origin</td><td>10 Гбит/с</td><td><span class="load"><i style="width:37%"></i></span>37%</td></tr>
+              <tr><td class="name">MSK-01</td><td>Москва, RU</td><td class="role">edge</td><td>10 Гбит/с</td><td><span class="load warn"><i style="width:63%"></i></span>63%</td></tr>
+              <tr><td class="name">AMS-01</td><td>Амстердам, NL</td><td class="role">backup</td><td>10 Гбит/с</td><td><span class="load"><i style="width:12%"></i></span>12%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 class="panel-title">КАК ИДЁТ ИЗМЕРЕНИЕ</h3>
+        <ol class="how">
+          <li><b>Пинг.</b> Восемь коротких запросов к узлу: берём медиану и разброс между ними.</li>
+          <li><b>Скачивание.</b> Три потока тянут контрольный файл три с половиной секунды; скорость считаем по последним восьмидесяти процентам байт — чтобы не мешал разгон TCP.</li>
+          <li><b>Отдача.</b> Четыре потока отправляют пакеты по 900 КБ и считают по событиям отправки.</li>
+        </ol>
+        <p class="note">Замер идёт до нашего узла, а не до случайной точки в интернете: так видно именно ваш канал.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="ftr">
+  <div class="ftr-in">
+    <div class="ftr-brand">
+      <span class="brand-name">PIXELPING</span>
+      <p>Измерение скорости соединения. Origin: Франкфурт-на-Майне.</p>
+    </div>
+    <div class="ftr-col">
+      <h4>СЕРВИС</h4>
+      <ul><li><a href="#test">Тест скорости</a></li><li><a href="#history">История</a></li><li><a href="#nodes">Узлы</a></li></ul>
+    </div>
+    <div class="ftr-col">
+      <h4>СЕРВЕРЫ</h4>
+      <ul><li>FRA-01 · Франкфурт</li><li>FRA-02 · Франкфурт</li><li>MSK-01 · Москва</li><li>AMS-01 · Амстердам</li></ul>
+    </div>
+    <div class="ftr-col">
+      <h4>ДОКУМЕНТЫ</h4>
+      <ul><li><a href="#">Impressum</a></li><li><a href="#">Datenschutz</a></li><li><a href="#">Nutzungsbedingungen</a></li></ul>
+    </div>
+  </div>
+  <div class="ftr-bot">
+    <span>© 2026 PIXELPING GmbH (i.G.) · Hanauer Landstraße 12, 60314 Frankfurt am Main</span>
+    <span>Сделано на 8 битах</span>
+  </div>
+</footer>
+
+<noscript><div style="position:fixed;inset:0;background:#060c09;color:#e6ffee;z-index:200;padding:40px;font-family:monospace">Для проверки скорости включите JavaScript.</div></noscript>
+
+<script src="/assets/app.js"></script>
+</body>
+</html>

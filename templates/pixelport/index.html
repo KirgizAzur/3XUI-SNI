@@ -1,0 +1,1267 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PIXELPORT — пиксельное телевидение и ретро-игры · эфир 24/7</title>
+<meta name="description" content="PIXELPORT — прямые эфиры в 720p, пиксельные сериалы и ретро-игры. Поток идёт напрямую с узла во Франкфурте: без рекламы, без пересжатия, без посредников.">
+<meta name="theme-color" content="#08070f">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PIXELPORT — пиксельное телевидение">
+<meta property="og:description" content="Прямые эфиры в 720p и ретро-игры. Origin: Франкфурт. Edge: Москва.">
+<meta property="og:image" content="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2308070f'/%3E%3Cpath fill='%23ffd23f' d='M16 14h24v8h8v16h-8v12H16z'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2308070f'/%3E%3Cpath fill='%23ffd23f' d='M4 3h5v2h1v3h-1v2H6v3H4z'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#08070f; --bg2:#0d0b1e; --panel:#131029; --panel2:#0e0c20;
+  --line:#2f2a5e; --line2:#4b4494;
+  --ink:#ece9ff; --muted:#a49dd6; --dim:#6f68a3;
+  --yellow:#ffd23f; --cyan:#35e6d0; --pink:#ff5d8f; --green:#8bff9e; --orange:#ff9f43; --red:#ff3b57;
+  --mono:"Cascadia Mono","JetBrains Mono","Consolas","DejaVu Sans Mono","Courier New",monospace;
+  --maxw:1180px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.65 var(--mono);
+  overflow-x:hidden;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(124,110,235,.055) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(124,110,235,.055) 1px,transparent 1px);
+  background-size:32px 32px;
+  -webkit-mask-image:radial-gradient(circle at 50% 0,#000 0,transparent 78%);
+          mask-image:radial-gradient(circle at 50% 0,#000 0,transparent 78%);
+}
+body::after{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(900px 460px at 50% -8%,rgba(255,210,63,.10),transparent 70%),
+    radial-gradient(800px 500px at 85% 20%,rgba(53,230,208,.07),transparent 70%);
+}
+.crt{
+  position:fixed;inset:0;z-index:90;pointer-events:none;opacity:.5;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.42) 0 1px,rgba(0,0,0,0) 1px 4px);
+}
+.vig{
+  position:fixed;inset:0;z-index:89;pointer-events:none;
+  background:radial-gradient(125% 95% at 50% 42%,transparent 52%,rgba(0,0,0,.62) 100%);
+}
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-track{background:#0a0818}
+::-webkit-scrollbar-thumb{background:#2f2a5e;border:3px solid #0a0818}
+::-webkit-scrollbar-thumb:hover{background:var(--line2)}
+::selection{background:var(--yellow);color:#0a0812}
+
+.px{display:inline-block;max-width:100%;vertical-align:bottom;letter-spacing:0}
+canvas.px{image-rendering:pixelated;image-rendering:crisp-edges;filter:drop-shadow(4px 4px 0 rgba(0,0,0,.65))}
+h1,h2,h3,h4,p,ul,ol{margin:0}
+a{color:inherit}
+.dot{
+  width:8px;height:8px;background:var(--red);display:inline-block;flex:0 0 auto;
+  box-shadow:0 0 0 2px rgba(255,59,87,.18);
+  animation:blink 1.1s steps(1,end) infinite;
+}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:.18}}
+
+.hdr{position:sticky;top:0;z-index:60;background:rgba(8,7,15,.9);border-bottom:3px solid var(--line);backdrop-filter:blur(8px)}
+.hdr-in{
+  max-width:var(--maxw);margin:0 auto;padding:11px 20px;
+  display:flex;align-items:center;gap:22px;
+}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex:0 0 auto}
+.brand-mark{width:26px;height:26px;shape-rendering:crispEdges;display:block;filter:drop-shadow(2px 2px 0 #000)}
+.nav{display:flex;gap:4px;flex:1 1 auto;min-width:0}
+.nav a{
+  text-decoration:none;font-size:12px;letter-spacing:.1em;padding:6px 10px;
+  color:var(--muted);border:2px solid transparent;white-space:nowrap;
+}
+.nav a:hover{color:#0a0812;background:var(--yellow);border-color:#0a0812}
+.live-chip{
+  display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.1em;
+  border:2px solid var(--line);padding:5px 9px;color:var(--muted);white-space:nowrap;
+}
+.live-chip b{color:var(--ink);font-weight:400;font-variant-numeric:tabular-nums}
+
+.ticker{
+  overflow:hidden;border-bottom:3px solid var(--line);background:#0a0818;
+  font-size:11px;letter-spacing:.08em;color:var(--dim);
+}
+.ticker-in{display:flex;width:max-content;animation:tick 52s linear infinite}
+.ticker-in span{padding:5px 0;white-space:nowrap}
+.ticker-in b{color:var(--cyan);font-weight:400}
+.ticker-in i{color:var(--yellow);font-style:normal}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+main{position:relative;z-index:1}
+.hero{
+  max-width:var(--maxw);margin:0 auto;padding:56px 20px 34px;
+  display:grid;grid-template-columns:1.02fr .98fr;gap:44px;align-items:center;
+}
+.eyebrow{
+  display:flex;align-items:center;gap:9px;font-size:11px;letter-spacing:.16em;
+  color:var(--muted);margin-bottom:20px;
+}
+.hero h1{line-height:1;margin-bottom:20px}
+.lead{font-size:15.5px;color:var(--muted);max-width:46ch;margin-bottom:26px}
+.lead b{color:var(--ink);font-weight:400;border-bottom:2px solid rgba(255,210,63,.45)}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:26px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;list-style:none;padding:0}
+.chips li{
+  font-size:10.5px;letter-spacing:.1em;color:var(--dim);
+  border:2px solid var(--line);padding:4px 8px;text-transform:uppercase;
+}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  padding:11px 17px;border:3px solid var(--line2);background:#171334;color:var(--ink);
+  font:inherit;font-size:12px;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;
+  box-shadow:5px 5px 0 #05040c;cursor:pointer;
+  transition:transform .05s steps(2,end),box-shadow .05s steps(2,end),background .1s;
+}
+.btn:hover{border-color:var(--cyan);background:#1d1840;color:#fff}
+.btn:active{transform:translate(5px,5px);box-shadow:0 0 0 #05040c}
+.btn:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
+.btn-primary{background:var(--yellow);color:#120e06;border-color:#120e06;box-shadow:5px 5px 0 #6f5300}
+.btn-primary:hover{background:#ffe066;color:#120e06;border-color:#120e06}
+.btn-sm{padding:7px 11px;font-size:10.5px;box-shadow:3px 3px 0 #05040c}
+.btn-sm:active{transform:translate(3px,3px)}
+
+.hero-screen{position:relative}
+.screen{
+  position:relative;border:4px solid #3a3570;background:#05030f;overflow:hidden;
+  box-shadow:0 0 0 4px #0b0918,10px 10px 0 rgba(0,0,0,.55),0 0 70px rgba(53,230,208,.10);
+}
+.screen-video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#05030f}
+.scr-glare{
+  position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(150deg,rgba(255,255,255,.06),transparent 38%);
+}
+.scr-hud{
+  position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;
+  padding:9px 11px;font-size:10px;letter-spacing:.12em;pointer-events:none;
+  background:linear-gradient(180deg,rgba(4,3,12,.72),transparent);
+}
+.scr-live{display:flex;align-items:center;gap:7px;color:#fff}
+.scr-meta{color:var(--muted)}
+.scr-meta b{color:var(--cyan);font-weight:400}
+.scr-meta i{font-style:normal;color:var(--ink)}
+.scr-ctrl{
+  position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;
+  padding:9px 10px;background:linear-gradient(0deg,rgba(4,3,12,.92),rgba(4,3,12,.5) 60%,transparent);
+  opacity:0;pointer-events:none;transition:opacity .25s ease;
+}
+.screen:hover .scr-ctrl,.screen:focus-within .scr-ctrl,.screen.paused .scr-ctrl{opacity:1;pointer-events:auto}
+.screen{cursor:pointer}
+@media (hover:none){.scr-ctrl{opacity:1;pointer-events:auto}}
+.cbtn{
+  background:none;border:2px solid rgba(236,233,255,.35);color:var(--ink);
+  font:inherit;font-size:10px;letter-spacing:.08em;padding:3px 7px;cursor:pointer;line-height:1.2;
+  min-width:28px;
+}
+.cbtn:hover{border-color:var(--yellow);color:var(--yellow)}
+.cbtn:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.bar{flex:1 1 auto;height:8px;background:rgba(236,233,255,.16);position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;width:38%;background:var(--red)}
+.tc{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.screen-cap{
+  display:flex;justify-content:space-between;gap:12px;align-items:baseline;
+  margin-top:14px;font-size:11px;letter-spacing:.06em;color:var(--dim);flex-wrap:wrap;
+}
+.screen-cap b{color:var(--ink);font-weight:400}
+.screen-cap em{color:var(--pink);font-style:normal}
+
+.board{
+  max-width:var(--maxw);margin:6px auto 0;padding:0 20px;
+}
+.board-in{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  border:3px solid var(--line);background:linear-gradient(180deg,#100e24,#0b0918);
+}
+.cell{padding:15px 18px;border-right:3px solid var(--line);min-width:0}
+.cell:last-child{border-right:0}
+.cell .lbl{display:block;font-size:9.5px;letter-spacing:.14em;color:var(--dim);margin-bottom:7px}
+.cell .val{font-size:22px;letter-spacing:.02em;color:var(--yellow);font-variant-numeric:tabular-nums;line-height:1.1}
+.cell .val small{font-size:11px;color:var(--dim);letter-spacing:.08em}
+.cell .val.cy{color:var(--cyan)}
+.cell .val.gr{color:var(--green)}
+
+.sec{max-width:var(--maxw);margin:0 auto;padding:64px 20px 8px;scroll-margin-top:90px}
+.sec-h{display:flex;align-items:center;gap:14px;margin-bottom:26px;flex-wrap:wrap}
+.sec-num{
+  font-size:11px;letter-spacing:.1em;color:var(--dim);border:2px solid var(--line);
+  padding:3px 7px;flex:0 0 auto;
+}
+.sec-sub{font-size:11px;letter-spacing:.08em;color:var(--dim);text-transform:uppercase;flex:0 0 auto}
+.sec-rule{
+  flex:1 1 40px;height:2px;min-width:24px;
+  background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 12px);
+}
+.panel{
+  position:relative;border:3px solid var(--line);padding:20px;
+  background:linear-gradient(180deg,#141130,#0f0d22);
+}
+.panel::after{content:"";position:absolute;inset:3px;border:1px solid rgba(124,110,235,.14);pointer-events:none}
+.grid-2{display:grid;grid-template-columns:1.45fr 1fr;gap:18px;align-items:stretch}
+.grid-2>*,.net-grid>*,.chat>*,.cards>*,.hero>*,.board-in>*,.ftr-in>*{min-width:0}
+.tbl-wrap{overflow-x:auto;margin:0 -4px;padding:0 4px}
+.lbl{font-size:10px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+
+.why h3{
+  font-size:11px;letter-spacing:.16em;color:var(--yellow);margin-bottom:16px;
+  display:flex;align-items:center;gap:10px;
+}
+.why h3::after{content:"";flex:1;height:2px;background:repeating-linear-gradient(90deg,var(--line) 0 5px,transparent 5px 10px)}
+.why ol{list-style:none;padding:0;counter-reset:w;display:flex;flex-direction:column;gap:14px}
+.why li{counter-increment:w;position:relative;padding-left:34px;font-size:13px;color:var(--muted);line-height:1.55}
+.why li::before{
+  content:counter(w);position:absolute;left:0;top:1px;
+  width:22px;height:22px;display:grid;place-items:center;
+  font-size:11px;color:var(--cyan);border:2px solid var(--line);background:#0b0918;
+}
+.why li b{color:var(--ink);font-weight:400}
+.why-note{
+  margin-top:18px;padding:12px 14px;border-left:4px solid var(--yellow);background:rgba(255,210,63,.055);
+  font-size:12px;color:var(--muted);line-height:1.55;
+}
+.why-note b{color:var(--yellow);font-weight:400}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{
+  display:flex;flex-direction:column;border:3px solid var(--line);background:#100e24;
+  transition:border-color .12s,transform .12s;
+}
+.card:hover{border-color:var(--line2);transform:translateY(-3px)}
+.card-top{position:relative;background:#07060f;border-bottom:3px solid var(--line);overflow:hidden}
+.card-top canvas{display:block;width:100%;height:auto;aspect-ratio:16/10;image-rendering:pixelated}
+.size-tag{
+  position:absolute;right:6px;bottom:6px;font-size:9px;letter-spacing:.1em;
+  background:rgba(4,3,12,.85);color:var(--cyan);padding:2px 5px;border:1px solid rgba(53,230,208,.3);
+}
+.card-body{padding:13px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card-title{font-size:13px;letter-spacing:.08em;color:var(--ink);font-weight:400}
+.card-meta{font-size:10.5px;color:var(--dim);letter-spacing:.05em}
+.card-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;padding-top:8px}
+.rating{font-size:10px;color:var(--yellow);letter-spacing:.14em}
+.dl-bar{height:8px;background:#0a0818;border:2px solid var(--line);display:none;margin-top:8px;overflow:hidden}
+.dl-bar.on{display:block}
+.dl-bar i{display:block;height:100%;width:100%;background-image:repeating-linear-gradient(90deg,var(--green) 0 7px,transparent 7px 14px);background-repeat:repeat-x;animation:dlmove .8s linear infinite}
+@keyframes dlmove{from{background-position:0 0}to{background-position:14px 0}}
+
+.net-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
+.route-cv{display:block;width:100%;height:auto;aspect-ratio:720/268;image-rendering:pixelated;background:#06040e;border:3px solid var(--line)}
+.nodes{width:100%;border-collapse:collapse;font-size:11.5px;letter-spacing:.03em}
+.nodes th{
+  text-align:left;font-weight:400;font-size:9.5px;letter-spacing:.12em;color:var(--dim);
+  padding:8px 10px;border-bottom:3px solid var(--line);white-space:nowrap;
+}
+.nodes td{padding:9px 10px;border-bottom:1px solid rgba(47,42,94,.55);color:var(--muted);white-space:nowrap}
+.nodes tr:hover td{background:rgba(124,110,235,.06);color:var(--ink)}
+.nodes td.name{color:var(--ink)}
+.nodes td.role{color:var(--dim);font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+.load{display:inline-block;width:74px;height:9px;vertical-align:middle;background:repeating-linear-gradient(90deg,#241f4a 0 5px,transparent 5px 8px);margin-right:8px}
+.load i{display:block;height:100%;background:repeating-linear-gradient(90deg,var(--cyan) 0 5px,transparent 5px 8px)}
+.load.warn i{background:repeating-linear-gradient(90deg,var(--yellow) 0 5px,transparent 5px 8px)}
+.node-legend{display:flex;gap:14px;font-size:9.5px;letter-spacing:.1em;color:var(--dim);margin-top:14px;flex-wrap:wrap}
+.node-legend span{display:flex;align-items:center;gap:6px}
+.node-legend em{width:9px;height:9px;display:inline-block;font-style:normal}
+
+.chat{display:grid;grid-template-columns:1.1fr .9fr;gap:18px;align-items:start}
+.msgs{list-style:none;padding:0;display:flex;flex-direction:column;gap:14px}
+.msg{display:flex;gap:12px;align-items:flex-start}
+.av{width:30px;height:30px;image-rendering:pixelated;border:2px solid var(--line);flex:0 0 auto;background:#0b0918}
+.msg b{font-size:11.5px;color:var(--cyan);font-weight:400;letter-spacing:.04em}
+.msg time{font-size:9.5px;color:var(--dim);margin-left:8px;letter-spacing:.08em}
+.msg p{font-size:12.5px;color:var(--muted);line-height:1.55;margin-top:3px}
+.chat-side h4{font-size:10px;letter-spacing:.14em;color:var(--yellow);margin-bottom:12px}
+.chat-side p{font-size:12px;color:var(--muted);margin-bottom:14px}
+
+.ftr{max-width:var(--maxw);margin:64px auto 0;padding:34px 20px 40px;border-top:3px solid var(--line);position:relative;z-index:1}
+.ftr-in{display:grid;grid-template-columns:1.4fr .8fr 1fr .9fr;gap:26px}
+.ftr-brand{display:flex;flex-direction:column;gap:10px}
+.ftr-brand .b{display:flex;align-items:center;gap:9px}
+.ftr-brand p{font-size:11.5px;color:var(--dim);line-height:1.6;max-width:30ch}
+.ftr-col h4{font-size:9.5px;letter-spacing:.16em;color:var(--dim);margin-bottom:12px;font-weight:400}
+.ftr-col ul{list-style:none;padding:0;display:flex;flex-direction:column;gap:7px}
+.ftr-col a,.ftr-col li{font-size:11px;color:var(--muted);text-decoration:none;letter-spacing:.04em}
+.ftr-col a:hover{color:var(--yellow)}
+.ftr-bot{
+  display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  margin-top:30px;padding-top:16px;border-top:2px solid rgba(47,42,94,.6);
+  font-size:10px;color:var(--dim);letter-spacing:.04em;
+}
+.ftr-bot a{text-decoration:none}
+
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
+  html{scroll-behavior:auto}
+}
+
+@media (max-width:1000px){
+  .hero{grid-template-columns:1fr;gap:32px;padding-top:38px}
+  .hero-screen{order:2}
+  .grid-2{grid-template-columns:1fr}
+  .cards{grid-template-columns:repeat(2,1fr)}
+  .net-grid{grid-template-columns:1fr}
+  .chat{grid-template-columns:1fr}
+  .ftr-in{grid-template-columns:1fr 1fr}
+  .nav{display:none}
+}
+@media (max-width:640px){
+  .scr-rate{display:none}
+  .board-in{grid-template-columns:1fr 1fr}
+  .cell:nth-child(2){border-right:0}
+  .cell:nth-child(1),.cell:nth-child(2){border-bottom:3px solid var(--line)}
+  .cards{grid-template-columns:1fr}
+  .ftr-in{grid-template-columns:1fr}
+  .sec{padding-top:44px}
+  .big{font-size:26px}
+  .tp-stats{grid-template-columns:1fr 1fr;gap:12px 0}
+  .cell .val{font-size:18px}
+  .hero{padding-top:30px}
+  .screen-cap{font-size:10px}
+}
+@media (max-width:560px){
+  .live-chip b{display:none}
+  .hdr-in{gap:12px}
+}
+</style>
+</head>
+<body id="top">
+<div class="crt" aria-hidden="true"></div>
+<div class="vig" aria-hidden="true"></div>
+
+<header class="hdr">
+  <div class="hdr-in">
+    <a class="brand" href="#top" aria-label="PIXELPORT — на главную">
+      <svg class="brand-mark" viewBox="0 0 17 17" aria-hidden="true">
+        <rect width="17" height="17" fill="#0b0918"/>
+        <path fill="#ffd23f" d="M4 3h7v2h2v6h-2v2H7v3H4z"/>
+        <path fill="#0b0918" d="M7 5h3v2H7z"/>
+        <path fill="#35e6d0" d="M13 13h2v2h-2z"/>
+      </svg>
+      <span class="px" data-px="size:13;scale:2;fixed:1;color:#ffd23f;track:1">PIXELPORT</span>
+    </a>
+    <nav class="nav">
+      <a href="#efir">ЭФИР</a>
+      <a href="#catalog">КАТАЛОГ</a>
+      <a href="#net">СЕТЬ</a>
+      <a href="#chat">ЧАТ</a>
+    </nav>
+    <div class="live-chip"><i class="dot"></i> LIVE <b id="hdrViewers">12 483</b></div>
+  </div>
+</header>
+
+<div class="ticker" aria-hidden="true">
+  <div class="ticker-in" id="ticker"></div>
+</div>
+
+<main>
+  <section class="hero" id="efir">
+    <div class="hero-copy">
+      <p class="eyebrow"><i class="dot"></i> В ЭФИРЕ 24/7 · КАНАЛ 07 · 720P</p>
+      <h1 class="px" data-px="size:38;scale:3;fit:width;wrap:1;color:#ffffff;track:2">СМОТРИ В 8 БИТ</h1>
+      <p class="lead">Пиксельные сериалы, ретро-турниры и прямые эфиры без пересжатия. Поток идёт <b>напрямую с нашего узла во Франкфурте</b> — без рекламы, без посредников и без «оптимизаторов» трафика.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#efir">▶ СМОТРЕТЬ ЭФИР</a>
+        <a class="btn" href="#catalog">СКАЧАТЬ ПАКЕТ</a>
+      </div>
+      <ul class="chips">
+        <li>720p</li><li>4 узла</li><li>0 рекламы</li><li>без регистрации</li>
+      </ul>
+    </div>
+
+    <div class="hero-screen">
+      <div class="screen" id="screen">
+        <video id="player" class="screen-video" src="/media/pixel-runner.webm" poster="/media/poster.jpg"
+               autoplay muted loop playsinline preload="auto" disablepictureinpicture
+               aria-label="Эфир канала 07 — Pixel Runner"></video>
+        <div class="scr-glare"></div>
+        <div class="scr-hud">
+          <div class="scr-live"><i class="dot"></i>LIVE</div>
+          <div class="scr-meta"><b>720p</b><span class="scr-rate"> · <i>1,2</i> Мбит/с</span></div>
+        </div>
+        <div class="scr-ctrl">
+          <button class="cbtn" id="btnPlay" aria-label="Пауза" title="Пауза / продолжить">❚❚</button>
+          <div class="bar" id="scrBar"><i id="scrFill"></i></div>
+          <span class="tc" id="scrTc">00:00</span>
+          <button class="cbtn" id="btnFs" title="Во весь экран" aria-label="Во весь экран">⛶</button>
+        </div>
+      </div>
+      <div class="screen-cap">
+        <span><b>PIXEL RUNNER</b> · ночная смена</span>
+        <span><em>●</em> <span id="capViewers">2 148</span> смотрят · канал 07</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="board">
+    <div class="board-in">
+      <div class="cell"><span class="lbl">СМОТРЯТ СЕЙЧАС</span><span class="val" id="bViewers">12 483</span></div>
+      <div class="cell"><span class="lbl">В ЭФИРЕ</span><span class="val gr" id="bUptime">1 284 <small>ч</small></span></div>
+      <div class="cell"><span class="lbl">БИТРЕЙТ</span><span class="val cy">1,2 <small>Мбит/с</small></span></div>
+      <div class="cell"><span class="lbl">ЗАДЕРЖКА FRA</span><span class="val" id="bPing">28 <small>мс</small></span></div>
+    </div>
+  </div>
+
+  <section class="sec" id="catalog">
+    <div class="sec-h">
+      <span class="sec-num">01</span>
+      <h2 class="px" data-px="size:21;scale:3;color:#ffd23f">CATALOG</h2>
+      <span class="sec-sub">паки и демо-сборки</span>
+      <span class="sec-rule"></span>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="sec" id="net">
+    <div class="sec-h">
+      <span class="sec-num">02</span>
+      <h2 class="px" data-px="size:21;scale:3;color:#ff5d8f">NETWORK</h2>
+      <span class="sec-sub">маршрут и узлы</span>
+      <span class="sec-rule"></span>
+    </div>
+    <div class="net-grid">
+      <div>
+        <canvas id="route" class="route-cv" width="720" height="268"></canvas>
+        <div class="node-legend">
+          <span><em style="background:#ffd23f"></em> пакеты потока</span>
+          <span><em style="background:#35e6d0"></em> edge-кэш</span>
+          <span><em style="background:#ff5d8f"></em> origin</span>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="tbl-wrap">
+        <table class="nodes">
+          <thead><tr><th>УЗЕЛ</th><th>ЛОКАЦИЯ</th><th>РОЛЬ</th><th>ЗАГРУЗКА</th><th>RTT</th></tr></thead>
+          <tbody>
+            <tr><td class="name">FRA-01</td><td>Франкфурт-на-Майне, DE</td><td class="role">origin</td><td><span class="load"><i style="width:41%"></i></span>41%</td><td>—</td></tr>
+            <tr><td class="name">FRA-02</td><td>Франкфурт-на-Майне, DE</td><td class="role">origin</td><td><span class="load"><i style="width:37%"></i></span>37%</td><td>—</td></tr>
+            <tr><td class="name">MSK-01</td><td>Москва, RU</td><td class="role">edge</td><td><span class="load warn"><i style="width:63%"></i></span>63%</td><td>28 мс</td></tr>
+            <tr><td class="name">MSK-02</td><td>Москва, RU</td><td class="role">edge</td><td><span class="load warn"><i style="width:58%"></i></span>58%</td><td>31 мс</td></tr>
+            <tr><td class="name">AMS-01</td><td>Амстердам, NL</td><td class="role">backup</td><td><span class="load"><i style="width:12%"></i></span>12%</td><td>41 мс</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <div class="node-legend" style="margin-top:16px">
+          <span>2 004 км маршрута</span>
+          <span>·</span>
+          <span>10 Гбит/с на узел</span>
+          <span>·</span>
+          <span>99,98% аптайм</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel why" style="margin-top:18px">
+      <h3>ПОЧЕМУ СТОЛЬКО ТРАФИКА?</h3>
+      <ol>
+        <li><b>Эфир идёт без пересжатия.</b> Отдаём мастер-поток как есть, без транскодинга на лету и без «оптимизации» под мобильные сети.</li>
+        <li><b>Пакеты лежат на origin.</b> Демо-сборки и патчи кэшируются на московском узле, но при промахе кэша тянутся целиком из Франкфурта — гигабайты за минуты.</li>
+        <li><b>Обратный канал тоже полный.</b> Чат, телеметрия турниров и синхронизация сохранений идут с клиента в дата-центр — восходящий поток мы не экономим.</li>
+      </ol>
+      <div class="why-note">Пакеты — от <b>640 МБ до 2 ГБ</b>, эфир круглосуточно. Гигабайты набегают сами: один вечер с каналом — это несколько сборок и несколько часов эфира.</div>
+    </div>
+  </section>
+
+  <section class="sec" id="chat">
+    <div class="sec-h">
+      <span class="sec-num">03</span>
+      <h2 class="px" data-px="size:21;scale:3;color:#8bff9e">CHAT</h2>
+      <span class="sec-sub">эфирный канал</span>
+      <span class="sec-rule"></span>
+    </div>
+    <div class="chat">
+      <ul class="msgs" id="msgs"></ul>
+      <div class="panel chat-side">
+        <h4>ПРАВИЛА КАНАЛА</h4>
+        <p>Без спойлеров до титров. Без политики — для этого есть другие каналы. Уважайте 8 бит.</p>
+        <h4>ПОДПИСКА НА ЭФИР</h4>
+        <p>Регистрация не нужна: эфир открыт, пакеты качаются без аккаунта. Чат открывается в приложении канала.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="ftr">
+  <div class="ftr-in">
+    <div class="ftr-brand">
+      <div class="b">
+        <svg class="brand-mark" viewBox="0 0 17 17" aria-hidden="true">
+          <rect width="17" height="17" fill="#0b0918"/>
+          <path fill="#ffd23f" d="M4 3h7v2h2v6h-2v2H7v3H4z"/>
+          <path fill="#0b0918" d="M7 5h3v2H7z"/>
+        </svg>
+        <span class="px" data-px="size:13;scale:2;fixed:1;color:#ffd23f;track:1">PIXELPORT</span>
+      </div>
+      <p>Пиксельное телевидение и ретро-игры. Эфир 24/7 с 1992 года. Origin: Франкфурт-на-Майне.</p>
+    </div>
+    <div class="ftr-col">
+      <h4>ЭФИР</h4>
+      <ul>
+        <li><a href="#efir">Канал 07 · LIVE</a></li>
+        <li><a href="#catalog">Каталог паков</a></li>
+        <li><a href="#net">Статус узлов</a></li>
+        <li><a href="#net">Статус узлов</a></li>
+      </ul>
+    </div>
+    <div class="ftr-col">
+      <h4>СЕРВЕРЫ</h4>
+      <ul>
+        <li>FRA-01 · Франкфурт-на-Майне</li>
+        <li>FRA-02 · Франкфурт-на-Майне</li>
+        <li>MSK-01 · Москва</li>
+        <li>MSK-02 · Москва</li>
+      </ul>
+    </div>
+    <div class="ftr-col">
+      <h4>ДОКУМЕНТЫ</h4>
+      <ul>
+        <li><a href="#">Impressum</a></li>
+        <li><a href="#">Datenschutz</a></li>
+        <li><a href="#">Nutzungsbedingungen</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="ftr-bot">
+    <span>© 2026 PIXELPORT GmbH (i.G.) · Hanauer Landstraße 12, 60314 Frankfurt am Main</span>
+    <span>Сделано на 8 битах</span>
+  </div>
+</footer>
+
+<noscript><div style="position:fixed;inset:0;background:#08070f;color:#ece9ff;z-index:200;padding:40px;font-family:monospace">Для просмотра эфира включите JavaScript.</div></noscript>
+
+<script>
+
+(function () {
+'use strict';
+
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
+var now = function () { return performance.now(); };
+var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+function fmtBytes(n) {
+  n = Math.max(0, n);
+  if (n < 1024) return Math.round(n) + ' Б';
+  if (n < 1048576) return (n / 1024).toFixed(1).replace('.', ',') + ' КБ';
+  if (n < 1073741824) return (n / 1048576).toFixed(1).replace('.', ',') + ' МБ';
+  return (n / 1073741824).toFixed(2).replace('.', ',') + ' ГБ';
+}
+function fmtGB(n) { return (n / 1073741824).toFixed(2).replace('.', ','); }
+function fmtMb(kbps) { return (kbps / 1000).toFixed(1).replace('.', ','); }
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function mulberry(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function makeLayer(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  var g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  fn(g, w, h); return c;
+}
+
+var measureCtx = document.createElement('canvas').getContext('2d');
+
+function parseOpt(str) {
+  var o = {};
+  (str || '').split(';').forEach(function (p) {
+    var i = p.indexOf(':');
+    if (i > 0) o[p.slice(0, i).trim()] = p.slice(i + 1).trim();
+  });
+  return o;
+}
+
+function buildPxLines(lines, o, family, size) {
+  var weight = o.weight || 700;
+  var track = o.track !== undefined ? parseFloat(o.track) : 1;
+  var font = weight + ' ' + size + 'px ' + family;
+  measureCtx.font = font;
+  var i, j, chars, widths = [], maxW = 0, w;
+  for (i = 0; i < lines.length; i++) {
+    w = 0;
+    chars = lines[i].split('');
+    for (j = 0; j < chars.length; j++) w += measureCtx.measureText(chars[j]).width + track;
+    widths.push(w);
+    if (w > maxW) maxW = w;
+  }
+  var lineH = Math.ceil(size * 1.14);
+  var cvW = Math.ceil(maxW) + 4;
+  var cvH = lineH * lines.length + Math.ceil(size * 0.35) + 2;
+
+  var cv = document.createElement('canvas');
+  cv.width = Math.max(4, cvW); cv.height = Math.max(4, cvH);
+  var g = cv.getContext('2d', { willReadFrequently: true });
+  g.font = font; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
+  for (i = 0; i < lines.length; i++) {
+    var x = 2, base = i * lineH + Math.round(size * 1.1) + 1;
+    chars = lines[i].split('');
+    for (j = 0; j < chars.length; j++) {
+      g.fillText(chars[j], x, base);
+      x += measureCtx.measureText(chars[j]).width + track;
+    }
+  }
+  var img = g.getImageData(0, 0, cv.width, cv.height), d = img.data;
+  for (i = 3; i < d.length; i += 4) d[i] = d[i] > 100 ? 255 : 0;
+  g.putImageData(img, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = o.color || '#ffffff';
+  g.fillRect(0, 0, cv.width, cv.height);
+  return cv;
+}
+
+function fitPx(lines, o, family, avail, desired) {
+  var size = parseFloat(o.size) || 20;
+  var cv = buildPxLines(lines, o, family, size);
+  if (o.fixed !== '1') {
+    var guard = 0;
+    while (cv.width * desired > avail - 2 && size > 9 && guard++ < 90) {
+      size = Math.max(9, size - 0.5);
+      cv = buildPxLines(lines, o, family, size);
+    }
+    desired = Math.max(1, Math.min(desired, Math.floor(avail / cv.width)));
+  }
+  return { cv: cv, size: size, scale: desired };
+}
+
+function renderPx(el) {
+  if (!el.dataset.pxText) el.dataset.pxText = (el.textContent || '').trim();
+  var text = el.dataset.pxText;
+  if (!text) return;
+  var o = parseOpt(el.dataset.px);
+  var cs = getComputedStyle(el);
+  var family = cs.fontFamily || 'monospace';
+  var desired = parseInt(o.scale, 10) || 3;
+  var parent = el.parentElement || document.body;
+  var avail = parseFloat(el.dataset.pxAvail) || parent.clientWidth || 600;
+
+  var best = fitPx([text], o, family, avail, desired);
+
+  var words = text.split(' ');
+  if (o.wrap === '1' && words.length > 1 && best.cv.height * best.scale < 72) {
+    var cut = 1, diff = 1e9;
+    for (var k = 1; k < words.length; k++) {
+      var dd = Math.abs(words.slice(0, k).join(' ').length - words.slice(k).join(' ').length);
+      if (dd < diff) { diff = dd; cut = k; }
+    }
+    var two = fitPx([words.slice(0, cut).join(' '), words.slice(cut).join(' ')], o, family, avail, desired);
+    if (two.cv.height * two.scale > best.cv.height * best.scale * 1.15) best = two;
+  }
+
+  var cv = best.cv;
+  cv.className = 'px';
+  cv.style.width = (cv.width * best.scale) + 'px';
+  cv.style.height = (cv.height * best.scale) + 'px';
+  cv.setAttribute('role', 'img');
+  cv.setAttribute('aria-label', text);
+  if (o.glow) cv.style.filter = 'drop-shadow(3px 3px 0 rgba(0,0,0,.7)) drop-shadow(0 0 16px ' + o.glow + ')';
+
+  el.textContent = '';
+  el.appendChild(cv);
+  el.classList.add('has-px');
+}
+function renderAllPx() { $$('.px[data-px]').forEach(renderPx); }
+
+var GLYPH = {
+  '0': '01110 10001 10011 10101 11001 10001 01110',
+  '1': '00100 01100 00100 00100 00100 00100 01110',
+  '2': '01110 10001 00001 00010 00100 01000 11111',
+  '3': '11111 00010 00100 00010 00001 10001 01110',
+  '4': '00010 00110 01010 10010 11111 00010 00010',
+  '5': '11111 10000 11110 00001 00001 10001 01110',
+  '6': '00110 01000 10000 11110 10001 10001 01110',
+  '7': '11111 00001 00010 00100 01000 01000 01000',
+  '8': '01110 10001 10001 01110 10001 10001 01110',
+  '9': '01110 10001 10001 01111 00001 00010 01100',
+  'A': '01110 10001 10001 11111 10001 10001 10001',
+  'B': '11110 10001 10001 11110 10001 10001 11110',
+  'C': '01110 10001 10000 10000 10000 10001 01110',
+  'D': '11110 10001 10001 10001 10001 10001 11110',
+  'E': '11111 10000 10000 11110 10000 10000 11111',
+  'F': '11111 10000 10000 11110 10000 10000 10000',
+  'G': '01110 10001 10000 10111 10001 10001 01111',
+  'H': '10001 10001 10001 11111 10001 10001 10001',
+  'I': '11111 00100 00100 00100 00100 00100 11111',
+  'J': '00111 00010 00010 00010 00010 10010 01100',
+  'K': '10001 10010 10100 11000 10100 10010 10001',
+  'L': '10000 10000 10000 10000 10000 10000 11111',
+  'M': '10001 11011 10101 10101 10001 10001 10001',
+  'N': '10001 11001 10101 10011 10001 10001 10001',
+  'O': '01110 10001 10001 10001 10001 10001 01110',
+  'P': '11110 10001 10001 11110 10000 10000 10000',
+  'Q': '01110 10001 10001 10001 10101 10010 01101',
+  'R': '11110 10001 10001 11110 10100 10010 10001',
+  'S': '01111 10000 10000 01110 00001 00001 11110',
+  'T': '11111 00100 00100 00100 00100 00100 00100',
+  'U': '10001 10001 10001 10001 10001 10001 01110',
+  'V': '10001 10001 10001 10001 10001 01010 00100',
+  'W': '10001 10001 10001 10101 10101 11011 10001',
+  'X': '10001 10001 01010 00100 01010 10001 10001',
+  'Y': '10001 10001 01010 00100 00100 00100 00100',
+  'Z': '11111 00001 00010 00100 01000 10000 11111',
+  ' ': '00000 00000 00000 00000 00000 00000 00000',
+  '.': '00000 00000 00000 00000 00000 00100 00100',
+  ':': '00000 00100 00000 00000 00100 00000 00000',
+  '-': '00000 00000 00000 11111 00000 00000 00000',
+  '/': '00001 00001 00010 00100 01000 10000 10000',
+  '%': '11001 11010 00010 00100 01000 01011 10011',
+  'x': '10001 01010 00100 01010 10001 00000 00000',
+  '·': '00000 00000 00000 00100 00100 00000 00000',
+  '+': '00000 00100 00100 11111 00100 00100 00000',
+  '!': '00100 00100 00100 00100 00100 00000 00100'
+};
+function drawText(g, str, x, y, color, s) {
+  s = s || 1; g.fillStyle = color;
+  var chars = String(str).toUpperCase().split('');
+  var cx = x;
+  for (var i = 0; i < chars.length; i++) {
+    var rows = (GLYPH[chars[i]] || GLYPH[' ']).split(' ');
+    for (var r = 0; r < 7; r++) {
+      var line = rows[r];
+      for (var c = 0; c < 5; c++) if (line[c] === '1') g.fillRect(cx + c * s, y + r * s, s, s);
+    }
+    cx += 6 * s;
+  }
+  return cx;
+}
+function textWidth(str, s) { return String(str).length * 6 * (s || 1); }
+
+function pixelCircle(g, cx, cy, r, color) {
+  g.fillStyle = color;
+  for (var y = -r; y <= r; y++) {
+    var dx = Math.floor(Math.sqrt(r * r - y * y));
+    g.fillRect(cx - dx, cy + y, dx * 2, 1);
+  }
+}
+
+function runnerBody(g, x, y, f, force) {
+  var c = function (col) { return force || col; };
+  g.fillStyle = c('#2a1740'); g.fillRect(x + 2, y, 6, 3);
+  g.fillStyle = c('#ffd9b0'); g.fillRect(x + 2, y + 3, 6, 4);
+  g.fillStyle = c('#120a26'); g.fillRect(x + 6, y + 4, 1, 2);
+  g.fillStyle = c('#ff5d8f'); g.fillRect(x, y + 6, 4, 2);
+  g.fillStyle = c('#2f6df0'); g.fillRect(x + 2, y + 7, 6, 4);
+  g.fillStyle = c('#1d4bb0'); g.fillRect(x + 2, y + 7, 6, 1);
+  g.fillStyle = c('#ffd9b0'); g.fillRect(x + 8, y + 8, 1, 3);
+  g.fillStyle = c('#ffd9b0'); g.fillRect(x + 1, y + 8, 1, 2);
+  if (f) {
+    g.fillStyle = c('#1b2a52'); g.fillRect(x + 3, y + 11, 2, 3); g.fillRect(x + 6, y + 11, 2, 2);
+    g.fillStyle = c('#0d0622'); g.fillRect(x + 3, y + 13, 2, 1); g.fillRect(x + 7, y + 12, 2, 2);
+  } else {
+    g.fillStyle = c('#1b2a52'); g.fillRect(x + 3, y + 11, 2, 2); g.fillRect(x + 6, y + 11, 2, 3);
+    g.fillStyle = c('#0d0622'); g.fillRect(x + 3, y + 12, 2, 2); g.fillRect(x + 6, y + 13, 2, 1);
+  }
+}
+
+function drawRunnerChar(g, x, y, f, bob) {
+  x = Math.round(x); y = Math.round(y) + (bob || 0);
+  var o = '#0b0618';
+  runnerBody(g, x - 1, y, f, o);
+  runnerBody(g, x + 1, y, f, o);
+  runnerBody(g, x, y - 1, f, o);
+  runnerBody(g, x, y + 1, f, o);
+  runnerBody(g, x, y, f, null);
+}
+
+var RT = { cv: null, g: null, t: 0, stars: [], packets: [] };
+
+function initRoute() {
+  RT.cv = $('#route');
+  if (!RT.cv) return;
+  var g = RT.cv.getContext('2d');
+  RT.g = g; g.imageSmoothingEnabled = false;
+  var r = mulberry(4242);
+  for (var i = 0; i < 70; i++) RT.stars.push({ x: Math.floor(r() * 720), y: Math.floor(r() * 110), p: r() * 6.28 });
+  for (i = 0; i < 9; i++) RT.packets.push({ p: r(), dir: i % 3 === 0 ? -1 : 1, sp: 0.10 + r() * 0.06, col: i % 3 === 0 ? '#35e6d0' : '#ffd23f' });
+}
+
+function drawTowerMsk(g, x, base) {
+  var B = '#3b2b7d', E = '#6a56d4', D = '#241a52', Y = '#ffd23f';
+  px(g, x - 24, base - 10, 48, 10, D);
+  px(g, x - 24, base - 10, 48, 2, E);
+  px(g, x - 14, base - 40, 28, 30, B);
+  px(g, x - 14, base - 40, 28, 2, E);
+  px(g, x - 14, base - 40, 2, 30, E);
+  for (var y = base - 35; y < base - 14; y += 6) {
+    px(g, x - 10, y, 4, 2, Y); px(g, x - 3, y, 3, 2, D); px(g, x + 4, y, 4, 2, Y);
+  }
+  px(g, x - 8, base - 60, 16, 20, B);
+  px(g, x - 8, base - 60, 16, 2, E);
+  for (y = base - 56; y < base - 44; y += 5) { px(g, x - 5, y, 2, 2, '#35e6d0'); px(g, x + 3, y, 2, 2, D); }
+  px(g, x - 4, base - 76, 8, 16, B);
+  px(g, x - 4, base - 76, 8, 2, E);
+  px(g, x - 2, base - 90, 4, 14, E);
+  px(g, x - 1, base - 100, 2, 10, D);
+  px(g, x - 2, base - 103, 3, 3, (Math.floor(RT.t * 1.6) % 2) ? '#ff3b57' : '#521020');
+  px(g, x - 24, base - 2, 48, 1, '#35e6d0');
+}
+
+function drawTowerFra(g, x, base) {
+  var B = '#33276e', E = '#5c4bc0', D = '#1d1445';
+  var towers = [
+    { dx: -42, w: 20, h: 52 }, { dx: -16, w: 24, h: 78 },
+    { dx: 14, w: 18, h: 62 }, { dx: 38, w: 14, h: 40 }
+  ];
+  for (var i = 0; i < towers.length; i++) {
+    var t = towers[i], tx = x + t.dx, ty = base - t.h;
+    px(g, tx, ty, t.w, t.h, B);
+    px(g, tx, ty, t.w, 2, E);
+    px(g, tx, ty, 2, t.h, E);
+    px(g, tx + t.w - 2, ty, 2, t.h, D);
+    for (var wy = ty + 5; wy < base - 5; wy += 5) {
+      for (var wx = tx + 3; wx < tx + t.w - 3; wx += 4) {
+        if ((wx * 7 + wy * 3) % 11 < 5) px(g, wx, wy, 2, 2, '#35e6d0');
+      }
+    }
+  }
+  px(g, x - 21, base - 98, 3, 28, E);
+  px(g, x - 22, base - 101, 5, 4, (Math.floor(RT.t * 1.5 + 0.7) % 2) ? '#ff3b57' : '#521020');
+  px(g, x - 56, base - 1, 112, 1, '#ff5d8f');
+}
+
+function drawRoute(ts) {
+  var g = RT.g; if (!g) return;
+  var base = 168;
+  var bands = ['#07030f', '#0c0620', '#120a2e', '#1a0f3c', '#241247', '#301856'];
+  for (var b = 0; b < bands.length; b++) { g.fillStyle = bands[b]; g.fillRect(0, b * 28, 720, 28); }
+
+  var grd = g.createRadialGradient(360, base, 4, 360, base, 300);
+  grd.addColorStop(0, 'rgba(255,60,150,.30)');
+  grd.addColorStop(.45, 'rgba(120,40,180,.14)');
+  grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 720, base);
+
+  for (var i = 0; i < RT.stars.length; i++) {
+    var s = RT.stars[i];
+    if (Math.sin(RT.t * 1.8 + s.p) < -0.6) continue;
+    g.fillStyle = 'rgba(207,198,255,.85)'; g.fillRect(s.x, s.y, 1, 1);
+  }
+
+  g.fillStyle = '#0a0518'; g.fillRect(0, base, 720, 268 - base);
+  g.strokeStyle = 'rgba(255,45,140,.45)'; g.lineWidth = 1;
+  for (i = -10; i <= 10; i++) {
+    g.beginPath(); g.moveTo(360 + i * 10, base); g.lineTo(360 + i * 120, 268); g.stroke();
+  }
+  for (i = 1; i < 10; i++) {
+    var y = base + Math.pow(i / 9, 1.9) * 98;
+    g.beginPath(); g.moveTo(0, Math.round(y) + 0.5); g.lineTo(720, Math.round(y) + 0.5); g.stroke();
+  }
+  g.fillStyle = '#ff2d8c'; g.fillRect(0, base, 720, 1);
+
+  drawTowerMsk(g, 120, base);
+  drawTowerFra(g, 596, base);
+
+  g.globalAlpha = .17;
+  var refl = ['#35e6d0', '#ffd23f', '#6a56d4'];
+  for (var k = 0; k < 10; k++) {
+    px(g, 120 - 26 + k * 6, base + 2, 3, 5 + (k % 4) * 6, refl[k % 3]);
+    px(g, 596 - 52 + k * 11, base + 2, 3, 4 + (k % 3) * 7, refl[(k + 1) % 3]);
+  }
+  g.globalAlpha = 1;
+
+  var ax = 120, ay = base - 98, bx = 596, by = base - 94, lift = 44;
+  for (i = 0; i <= 60; i++) {
+    var tt = i / 60;
+    var px2 = ax + (bx - ax) * tt;
+    var py2 = ay + (by - ay) * tt - Math.sin(Math.PI * tt) * lift;
+    if (i % 2 === 0) { g.fillStyle = 'rgba(255,210,63,.55)'; g.fillRect(Math.round(px2), Math.round(py2), 2, 2); }
+  }
+  for (i = 0; i < RT.packets.length; i++) {
+    var p = RT.packets[i];
+    p.p += p.sp / 60;
+    if (p.p > 1) p.p -= 1;
+    var t2 = p.dir > 0 ? p.p : 1 - p.p;
+    var qx = ax + (bx - ax) * t2;
+    var qy = ay + (by - ay) * t2 - Math.sin(Math.PI * t2) * 44;
+    g.fillStyle = p.col;
+    g.fillRect(Math.round(qx) - 1, Math.round(qy) - 1, 4, 4);
+    g.fillStyle = 'rgba(255,255,255,.55)';
+    g.fillRect(Math.round(qx), Math.round(qy), 1, 1);
+    g.fillStyle = 'rgba(255,210,63,.10)';
+    g.fillRect(Math.round(qx) - 3, Math.round(qy) - 3, 8, 8);
+  }
+
+  drawText(g, 'MSK-01', 120 - 36, base + 12, '#35e6d0', 2);
+  drawText(g, 'FRA-01', 596 - 36, base + 12, '#ff5d8f', 2);
+  drawText(g, '2 004 KM', 14, 12, '#8a80c0', 2);
+  drawText(g, 'RTT 28 MS', 14, 32, '#ffd23f', 2);
+  drawText(g, '10 GBPS', 14, 52, '#8a80c0', 2);
+
+  var rate = 'LIVE 1.2 MBPS';
+  drawText(g, rate, 706 - textWidth(rate, 2), 12, '#35e6d0', 2);
+}
+
+function px(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x | 0, y | 0, w | 0, h | 0); }
+
+function thumbRunner(g) {
+  var sky = ['#0a0620', '#120c2e', '#1a1040', '#241450', '#2e1858', '#381a5e'];
+  for (var i = 0; i < 6; i++) px(g, 0, i * 10, 96, 10, sky[i]);
+  for (i = 0; i < 9; i++) px(g, 7 + i * 10, 6 + (i % 4) * 7, 1, 1, '#cfc6ff');
+  pixelCircle(g, 79, 12, 5, '#ffe9a8');
+  pixelCircle(g, 82, 10, 4, sky[1]);
+  var r = mulberry(31);
+  var bx = 0;
+  while (bx < 96) {
+    var bw = 6 + Math.floor(r() * 8), bh2 = 8 + Math.floor(r() * 14);
+    px(g, bx, 52 - bh2, bw, bh2, '#1a0b38');
+    if (r() > 0.5) px(g, bx + 2, 52 - bh2 + 3, 2, 2, '#ffd23f');
+    bx += bw;
+  }
+  px(g, 0, 52, 96, 8, '#0a0518');
+  px(g, 0, 52, 96, 1, '#ff5d8f');
+  px(g, 0, 57, 96, 1, '#1a0f36');
+  drawRunnerChar(g, 16, 38, 0, 0);
+  px(g, 46, 45, 5, 7, '#ff9f43');
+  px(g, 47, 43, 3, 2, '#ff9f43');
+  px(g, 46, 47, 5, 1, '#fff3d6');
+  px(g, 64, 46, 6, 6, '#8a5a2b');
+  px(g, 64, 48, 6, 1, '#5e3a17');
+}
+
+function thumbDungeon(g) {
+  px(g, 0, 0, 96, 60, '#0a0614');
+  for (var y = 0; y < 46; y += 8) {
+    for (var x = (y % 16 === 0 ? 0 : -8); x < 96; x += 16) {
+      px(g, x, y, 15, 7, '#1c1230');
+      px(g, x, y, 15, 1, '#261a42');
+    }
+  }
+  px(g, 0, 46, 96, 14, '#120c20');
+  px(g, 34, 24, 28, 24, '#0a0614');
+  px(g, 38, 28, 20, 20, '#2a1a48');
+  px(g, 42, 32, 12, 16, '#ff9f43');
+  px(g, 44, 34, 8, 12, '#ffd23f');
+  px(g, 10, 20, 3, 12, '#3a2a5a');
+  px(g, 9, 16, 5, 5, '#ff9f43');
+  px(g, 10, 14, 3, 3, '#ffd23f');
+  px(g, 82, 18, 4, 14, '#3a2a5a');
+  px(g, 80, 14, 8, 5, '#35e6d0');
+}
+
+function thumbDrift(g) {
+  for (var i = 0; i < 5; i++) px(g, 0, i * 8, 96, 8, ['#12042a', '#200a3e', '#33106a', '#4a168c', '#6a1ea8'][i]);
+  px(g, 0, 40, 96, 20, '#0a0518');
+  px(g, 0, 40, 96, 2, '#ff2d8c');
+  for (i = 0; i < 6; i++) px(g, 44 + i * 2, 40 + Math.pow(i, 1.7) * 2, 4 + i * 3, 2, '#ff2d8c');
+  pixelCircle(g, 48, 26, 11, '#ff2d8c');
+  px(g, 37, 22, 22, 3, '#ffd23f');
+  px(g, 26, 44, 20, 7, '#35e6d0');
+  px(g, 30, 41, 12, 4, '#1a8f83');
+  px(g, 28, 50, 4, 3, '#0a0518');
+  px(g, 41, 50, 4, 3, '#0a0518');
+  px(g, 24, 46, 2, 2, '#ff3b57');
+}
+
+function thumbSiberia(g) {
+  px(g, 0, 0, 96, 60, '#0d1a2e');
+  px(g, 0, 0, 96, 26, '#132a44');
+  px(g, 0, 44, 96, 16, '#e8f2ff');
+  px(g, 0, 44, 96, 2, '#b9cde6');
+  var r = mulberry(77);
+  for (var i = 0; i < 7; i++) {
+    var x = 6 + i * 13, h = 12 + Math.floor(r() * 14);
+    px(g, x, 44 - h, 2, h, '#0a1420');
+    px(g, x - 6, 44 - h + 6, 14, 3, '#2c5a44');
+    px(g, x - 5, 44 - h + 3, 12, 3, '#376e52');
+    px(g, x - 4, 44 - h, 10, 3, '#42806a');
+  }
+  px(g, 62, 32, 18, 12, '#3a2a1e');
+  px(g, 60, 28, 22, 4, '#5a3f2c');
+  px(g, 66, 35, 5, 5, '#ffd23f');
+  px(g, 74, 35, 5, 5, '#ff9f43');
+  px(g, 70, 24, 3, 5, '#5a3f2c');
+  for (i = 0; i < 20; i++) px(g, Math.floor(r() * 96), Math.floor(r() * 44), 1, 1, '#ffffff');
+}
+
+function thumbGhost(g) {
+  px(g, 0, 0, 96, 60, '#08040f');
+  px(g, 8, 8, 80, 44, '#150c22');
+  px(g, 10, 10, 76, 40, '#0b0614');
+  var r = mulberry(5150);
+  for (var i = 0; i < 160; i++) {
+    px(g, 10 + Math.floor(r() * 76), 10 + Math.floor(r() * 40), 1, 1, r() > 0.7 ? '#3a2a5a' : '#1e1430');
+  }
+  px(g, 34, 24, 8, 6, '#ff3b57');
+  px(g, 54, 24, 8, 6, '#ff3b57');
+  px(g, 36, 26, 3, 3, '#ffd0d8');
+  px(g, 56, 26, 3, 3, '#ffd0d8');
+  px(g, 40, 36, 16, 2, '#8a1a2e');
+  px(g, 0, 52, 96, 8, '#120a1c');
+  px(g, 4, 12, 2, 40, '#2a1a3e');
+  px(g, 88, 12, 2, 40, '#2a1a3e');
+}
+
+function thumbRoute(g) {
+  for (var i = 0; i < 6; i++) px(g, 0, i * 9, 96, 9, ['#1a0820', '#2a0c2e', '#3c103c', '#52144a', '#6a1a56', '#7e205e'][i]);
+  pixelCircle(g, 48, 34, 12, '#ffb703');
+  px(g, 0, 40, 96, 20, '#150a20');
+  px(g, 34, 44, 28, 16, '#241238');
+  for (i = 0; i < 4; i++) px(g, 30 + i * 10, 40 - (i % 2) * 4, 8, 8 + (i % 2) * 4, '#0d0618');
+  px(g, 44, 46, 4, 2, '#ffd23f');
+  px(g, 56, 46, 4, 2, '#ffd23f');
+  px(g, 8, 30, 2, 14, '#5a4a6a');
+  px(g, 4, 24, 12, 8, '#35e6d0');
+  px(g, 6, 27, 8, 2, '#0a0518');
+  px(g, 0, 52, 96, 8, '#0a0518');
+}
+
+var THUMBS = { runner: thumbRunner, dungeon: thumbDungeon, drift: thumbDrift, siberia: thumbSiberia, ghost: thumbGhost, route: thumbRoute };
+
+var gib = function (x) { return Math.round(x * 1073741824); };
+var mib = function (x) { return Math.round(x * 1048576); };
+
+var PACKS = [
+  { id: 'runner', title: 'PIXEL RUNNER', meta: 'экшен · 1–4 игрока · 1992', size: gib(1.4), label: '1.4 ГБ', rating: '★★★★★' },
+  { id: 'dungeon', title: 'DUNGEON OF BYTES', meta: 'RPG · 120 часов · 1994', size: gib(2.1), label: '2.1 ГБ', rating: '★★★★☆' },
+  { id: 'drift', title: 'NEON DRIFT 92', meta: 'гонки · 6 трасс · 1993', size: mib(860), label: '860 МБ', rating: '★★★★☆' },
+  { id: 'siberia', title: 'SIBERIA TRADER', meta: 'стратегия · 1 игрок · 1996', size: gib(1.1), label: '1.1 ГБ', rating: '★★★☆☆' },
+  { id: 'ghost', title: 'GHOST CARTRIDGE', meta: 'хоррор · 4 часа · 1995', size: mib(640), label: '640 МБ', rating: '★★★★★' },
+  { id: 'route', title: 'ROUTE 7: BERLIN', meta: 'квест · 12 глав · 1997', size: gib(1.8), label: '1.8 ГБ', rating: '★★★★☆' }
+];
+
+function buildCards() {
+  var host = $('#cards'); if (!host) return;
+  host.innerHTML = PACKS.map(function (p, i) {
+    return '<article class="card">' +
+      '<div class="card-top"><canvas class="thumb" width="96" height="60" aria-hidden="true"></canvas>' +
+      '<span class="size-tag">' + p.label + '</span></div>' +
+      '<div class="card-body">' +
+      '<h3 class="card-title">' + esc(p.title) + '</h3>' +
+      '<p class="card-meta">' + esc(p.meta) + '</p>' +
+      '<div class="card-foot"><span class="rating">' + p.rating + '</span>' +
+      '<button class="btn btn-sm" data-dl="' + i + '">СКАЧАТЬ</button></div>' +
+      '<div class="dl-bar"><i></i></div>' +
+      '</div></article>';
+  }).join('');
+
+  $$('.card', host).forEach(function (card, i) {
+    var cv = $('canvas', card), g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    THUMBS[PACKS[i].id](g, cv.width, cv.height);
+  });
+  $$('[data-dl]', host).forEach(function (btn) {
+    btn.addEventListener('click', function () { startDownload(btn, PACKS[+btn.dataset.dl]); });
+  });
+}
+
+var DL = {
+  ext: '.torent',
+  dir: '/dl/',
+
+  fileName: function (pack) {
+    var base = String(pack.title).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    return (base || 'PACK') + this.ext;
+  },
+
+  url: function (pack) {
+    return this.dir + encodeURIComponent(this.fileName(pack));
+  },
+
+  exists: async function (pack) {
+    try {
+      var res = await fetch(this.url(pack) + '?head=1', { method: 'HEAD', cache: 'no-store' });
+      return res.ok;
+    } catch (e) { return false; }
+  }
+};
+
+var dlBusy = false;
+async function startDownload(btn, pack) {
+  if (dlBusy) return;
+  dlBusy = true;
+
+  var card = btn.closest('.card');
+  var bar = $('.dl-bar', card);
+  var idle = btn.textContent;
+
+  function reset(label, delay) {
+    if (label) btn.textContent = label;
+    setTimeout(function () {
+      bar.classList.remove('on');
+      btn.textContent = idle;
+      btn.disabled = false;
+      dlBusy = false;
+    }, delay);
+  }
+
+  bar.classList.add('on');
+  btn.disabled = true;
+  btn.textContent = 'ПРОВЕРКА…';
+
+  if (!(await DL.exists(pack))) {
+    reset('НЕТ ЗЕРКАЛА', 2200);
+    return;
+  }
+
+  location.href = DL.url(pack);
+  btn.textContent = 'ЗАГРУЗКА…';
+  reset(null, 9000);
+}
+
+var CHAT = [
+  { n: 'leopold_8bit', t: '19:04', c: 'из Франкфурта тянет ровно, картинка чистая. за вечер набежало шесть гигов вместе с патчем', v: 0 },
+  { n: 'nastya_px', t: '19:05', c: 'пак NEON DRIFT качается четыре минуты, скорость не просела ни разу', v: 1 },
+  { n: 'sergey_72', t: '19:06', c: 'у кого-нибудь ещё edge MSK-02 отдаёт 30 мс? или это только у меня', v: 2 },
+  { n: 'byte_hunter', t: '19:07', c: '30–31 мс, норма. эфир не рвётся с 18:00, ни одного дропа', v: 3 },
+  { n: 'leopold_8bit', t: '19:08', c: 'да, стабильно. и без рекламы — что сейчас редкость', v: 0 }
+];
+var AV = [
+  { bg: '#1b2a52', hair: '#3a2a5a', skin: '#ffd9b0' },
+  { bg: '#4a1a3a', hair: '#ffd23f', skin: '#f7c99a' },
+  { bg: '#1a3a2a', hair: '#8bff9e', skin: '#ffd9b0' },
+  { bg: '#2a1a4a', hair: '#35e6d0', skin: '#e8b98a' }
+];
+function drawAvatar(g, v) {
+  var p = AV[v % AV.length];
+  px(g, 0, 0, 8, 8, p.bg);
+  px(g, 1, 1, 6, 2, p.hair);
+  px(g, 1, 3, 6, 4, p.skin);
+  px(g, 2, 4, 1, 1, '#120a26');
+  px(g, 5, 4, 1, 1, '#120a26');
+  px(g, 3, 6, 2, 1, '#8a4a4a');
+  px(g, 0, 1, 1, 3, p.hair);
+  px(g, 7, 1, 1, 3, p.hair);
+}
+function buildChat() {
+  var host = $('#msgs'); if (!host) return;
+  host.innerHTML = CHAT.map(function (m, i) {
+    return '<li class="msg"><canvas class="av" width="8" height="8" aria-hidden="true"></canvas>' +
+      '<div><b>@' + esc(m.n) + '</b><time>' + esc(m.t) + '</time><p>' + esc(m.c) + '</p></div></li>';
+  }).join('');
+  $$('.av', host).forEach(function (cv, i) {
+    var g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+    drawAvatar(g, CHAT[i].v);
+  });
+}
+
+var Player = {
+  el: null,
+
+  init: function () {
+    var self = this;
+    this.el = $('#player');
+    if (!this.el) return;
+    var v = this.el;
+
+    $('#btnPlay').addEventListener('click', function () { self.toggle(); });
+    v.addEventListener('click', function () { self.toggle(); });
+    v.addEventListener('play', function () { $('#btnPlay').textContent = '❚❚'; });
+    v.addEventListener('pause', function () { $('#btnPlay').textContent = '▶'; });
+    v.addEventListener('timeupdate', function () {
+      var d = v.duration || 0;
+      if (!d) return;
+      $('#scrFill').style.width = (v.currentTime / d * 100).toFixed(2) + '%';
+      $('#scrTc').textContent = fmtTime(v.currentTime);
+    });
+    v.addEventListener('loadedmetadata', function () {
+      $('#scrTc').textContent = fmtTime(0);
+    });
+
+    $('#btnFs').addEventListener('click', function () {
+      var s = $('#screen');
+      if (!document.fullscreenElement) {
+        if (s.requestFullscreen) s.requestFullscreen();
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen();
+      }
+    });
+  },
+
+  toggle: function () {
+    if (!this.el) return;
+    if (this.el.paused) this.el.play().catch(function () {});
+    else this.el.pause();
+  }
+};
+
+function fmtTime(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+var UI = {
+  viewers: 12483,
+  capViewers: 2148,
+  ping: 28,
+  frames: 0,
+
+  init: function () {
+    var self = this;
+    renderAllPx();
+    initRoute();
+    buildCards();
+    buildChat();
+    this.buildTicker();
+    Player.init();
+
+    if (RT.cv) {
+      requestAnimationFrame(function tick(ts) {
+        requestAnimationFrame(tick);
+        RT.t = ts / 1000;
+        drawRoute();
+      });
+    }
+
+    setInterval(function () { self.tick(); }, 1000);
+    setTimeout(renderAllPx, 400);
+    window.addEventListener('resize', debounce(renderAllPx, 220));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderAllPx);
+  },
+
+  buildTicker: function () {
+    var items = [
+      'FRA-01 41%', 'MSK-01 63%', 'RTT 28 МС', '720P · 1,2 МБИТ/С',
+      '12 483 СМОТРЯТ', 'ЭФИР СТАБИЛЕН', '2 004 КМ', 'AMS-01 12%',
+      'FRA-02 37%', 'КАНАЛ 07 · 1992'
+    ];
+    var html = items.map(function (t) { return '<span>&nbsp;&nbsp;● ' + t + '&nbsp;&nbsp;|</span>'; }).join('');
+    $('#ticker').innerHTML = html + html;
+  },
+
+  tick: function () {
+    this.frames++;
+
+    if (this.frames % 4 === 0) {
+      this.viewers += Math.round((Math.random() - 0.47) * 16);
+      this.viewers = clamp(this.viewers, 11600, 13400);
+      var vTxt = this.viewers.toLocaleString('ru-RU');
+      $('#hdrViewers').textContent = vTxt;
+      $('#bViewers').textContent = vTxt;
+    }
+
+    if (this.frames % 6 === 0) {
+      this.ping = clamp(this.ping + (Math.random() > 0.5 ? 1 : -1), 26, 31);
+      $('#bPing').innerHTML = this.ping + ' <small>мс</small>';
+      this.capViewers = clamp(this.capViewers + Math.round((Math.random() - 0.5) * 3), 1980, 2400);
+      $('#capViewers').textContent = this.capViewers.toLocaleString('ru-RU');
+    }
+  }
+};
+
+function debounce(fn, ms) {
+  var t;
+  return function () { clearTimeout(t); t = setTimeout(fn, ms); };
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', function () { UI.init(); });
+} else {
+  UI.init();
+}
+
+})();
+</script>
+</body>
+</html>
