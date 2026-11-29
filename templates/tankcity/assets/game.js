@@ -176,21 +176,74 @@
     });
   }
 
+  function setScoresStatus(text, kind) {
+    var el = document.getElementById('scoresStatus');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'scores-status' + (kind ? ' ' + kind : '');
+  }
+
+  function scoreKey(s) {
+    return [s.name || '', s.score || 0, s.level || 1, s.date || ''].join('|');
+  }
+
+  function mergeScores(server, local) {
+    var out = [], seen = {};
+    function add(list) {
+      for (var i = 0; i < list.length; i++) {
+        var k = scoreKey(list[i]);
+        if (seen[k]) continue;
+        seen[k] = 1;
+        out.push({
+          name: list[i].name || 'Игрок',
+          score: parseInt(list[i].score, 10) || 0,
+          level: parseInt(list[i].level, 10) || 1,
+          date: String(list[i].date || '')
+        });
+      }
+    }
+    add(server);
+    add(local);
+    out.sort(function (a, b) { return b.score - a.score; });
+    return out.slice(0, 50);
+  }
+
+  function applyScores(list) {
+    renderScores(list);
+    var top = 0;
+    for (var i = 0; i < list.length; i++) {
+      var v = parseInt(list[i].score, 10) || 0;
+      if (v > top) top = v;
+    }
+    if (top > best) { best = top; saveBest(best); updateHud(); }
+  }
+
   function fetchServerScores() {
-    if (typeof fetch !== 'function') return;
-    fetch(API_URL + '?t=' + Date.now(), { cache: 'no-store' })
+    if (typeof fetch !== 'function') {
+      renderScores(loadScores());
+      setScoresStatus('Браузер не поддерживает fetch — рекорды только в этом браузере.', 'warn');
+      return;
+    }
+    fetch(API_URL + '?health=1&t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (health) {
+        if (!health || health.ok !== true) throw new Error('bad health');
+        if (health.writable === false) {
+          setScoresStatus('PHP работает, но каталог сайта недоступен для записи — общие рекорды не сохранятся. Дайте права на запись (chmod/chown).', 'err');
+        } else {
+          setScoresStatus('Общие рекорды включены: scores.json на сервере.', 'ok');
+        }
+        return fetch(API_URL + '?t=' + Date.now(), { cache: 'no-store' });
+      })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (data) {
-        if (!data || !Array.isArray(data.scores)) return;
-        renderScores(data.scores);
-        var top = 0;
-        for (var i = 0; i < data.scores.length; i++) {
-          var v = parseInt(data.scores[i].score, 10) || 0;
-          if (v > top) top = v;
-        }
-        if (top > best) { best = top; saveBest(best); updateHud(); }
+        if (!data || !Array.isArray(data.scores)) throw new Error('bad json');
+        applyScores(mergeScores(data.scores, loadScores()));
       })
-      .catch(function () { /* сервер недоступен — остаёмся на localStorage */ });
+      .catch(function () {
+        renderScores(loadScores());
+        setScoresStatus('Сервер рекордов недоступен: PHP не выполняется или api.php не найден. Результаты сохраняются только в этом браузере.', 'warn');
+      });
   }
 
   function postScore(entry) {
@@ -201,8 +254,11 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: entry.name, score: entry.score, level: entry.level })
       }).then(function (r) {
-        if (r && r.ok) fetchServerScores();
-      }).catch(function () {});
+        if (!r || !r.ok) throw new Error('http');
+        fetchServerScores();
+      }).catch(function () {
+        setScoresStatus('Не удалось сохранить результат на сервер — он сохранён только в этом браузере.', 'warn');
+      });
     } catch (e) {}
   }
 

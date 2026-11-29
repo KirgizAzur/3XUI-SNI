@@ -105,7 +105,12 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method === 'GET') {
     if (isset($_GET['health'])) {
-        respond(200, ['ok' => true]);
+        $rows = read_scores($DATA_FILE);
+        respond(200, [
+            'ok' => true,
+            'writable' => is_writable(__DIR__),
+            'stored' => count($rows),
+        ]);
     }
     $rows = read_scores($DATA_FILE);
     respond(200, ['scores' => array_slice($rows, 0, TOP_N), 'total' => count($rows)]);

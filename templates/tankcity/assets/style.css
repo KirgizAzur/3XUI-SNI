@@ -182,6 +182,10 @@ kbd {
 .scores-table td:first-child { color: var(--amber); }
 .scores-table td:last-child { color: var(--dim); text-align: right; }
 .empty { color: var(--dim); font-size: 14px; padding: 14px 10px; }
+.scores-status { font-size: 13px; color: var(--dim); margin: -6px 0 16px; line-height: 1.45; }
+.scores-status.ok { color: var(--green); }
+.scores-status.warn { color: var(--amber); }
+.scores-status.err { color: var(--red); }
 
 /* ---------- Footer ---------- */
 .site-footer { margin-top: 56px; border-top: 1px solid var(--line); padding: 28px 0 36px; }
