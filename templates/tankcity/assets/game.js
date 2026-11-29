@@ -564,24 +564,24 @@
     if (score > best) { best = score; saveBest(best); }
     var entry = { name: playerName || 'Игрок', score: score, level: levelIndex + 1, date: fmtDate(new Date()) };
     var list = loadScores();
-    if (entry.name !== 'Игрок') {
-      var found = false;
-      for (var i = 0; i < list.length; i++) {
-        if (list[i] && list[i].name === entry.name) {
-          found = true;
-          if (entry.score > (parseInt(list[i].score, 10) || 0)) {
-            list[i] = entry;   // новый личный рекорд — обновляем
-          }
-          // хуже — старый рекорд остаётся
-          break;
+    var found = false;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].name === entry.name) {
+        found = true;
+        if (entry.score > (parseInt(list[i].score, 10) || 0)) {
+          list[i] = entry;   // новый личный рекорд — обновляем
         }
+        // хуже — старый рекорд остаётся
+        break;
       }
-      if (!found) list.push(entry);
     }
+    if (!found) list.push(entry);
     list.sort(function (a, b) { return (parseInt(b.score, 10) || 0) - (parseInt(a.score, 10) || 0); });
     saveScores(list);
     renderScores(list);
     updateHud();
+    // В базу на сервер уходят только результаты с никнеймом.
+    // Анонимный «Игрок» остаётся в кэше браузера под этим ником.
     if (entry.name !== 'Игрок') postScore(entry);
   }
 
