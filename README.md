@@ -127,7 +127,7 @@ curl -sI --resolve example.com:9443:127.0.0.1 https://example.com:9443/
 | --- | --- | --- | --- |
 | `pixel-ping` | тест скорости PIXELPING | RU | <img src="docs/screenshots/pixel-ping.jpg" width="240"> |
 | `pixelport` | пиксельное ТВ PIXELPORT | RU | <img src="docs/screenshots/pixelport.jpg" width="240"> |
-| `meridian` | корпоративный сайт веб-студии «Меридиан» | RU | — |
+| `meridian` | корпоративный сайт веб-студии «Меридиан» | RU | <img src="docs/screenshots/meridian.jpg" width="240"> |
 
 Список всегда можно получить командой:
 
