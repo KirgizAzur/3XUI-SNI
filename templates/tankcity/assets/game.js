@@ -179,8 +179,15 @@
   function setScoresStatus(text, kind) {
     var el = document.getElementById('scoresStatus');
     if (!el) return;
+    if (!text || kind === 'ok') {
+      el.textContent = '';
+      el.className = 'scores-status';
+      el.style.display = 'none';
+      return;
+    }
     el.textContent = text;
     el.className = 'scores-status' + (kind ? ' ' + kind : '');
+    el.style.display = '';
   }
 
   function normalizeScores(list) {
@@ -239,7 +246,7 @@
             setScoresStatus('PHP работает' + who + ', но не может писать в ' + dir + '. Дайте права на папку (chown -R ' + (health.user || 'www-data') + ': ' + dir + ' или chmod 775 ' + dir + ') либо создайте файл scores.json рядом с api.php и выдайте на него chmod 666.', 'err');
           }
         } else {
-          setScoresStatus('Общие рекорды включены: scores.json на сервере.', 'ok');
+          setScoresStatus('');
         }
         return fetch(API_URL + '?t=' + Date.now(), { cache: 'no-store' });
       })
