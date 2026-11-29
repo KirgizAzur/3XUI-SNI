@@ -68,7 +68,36 @@ function norm_level($raw): int
 }
 
 /**
- * Прочитать и нормализовать все записи, отсортировать по очкам.
+ * Отсортировать записи по очкам (и дате при равенстве).
+ */
+function sort_rows(array $rows): array
+{
+    usort($rows, static function (array $a, array $b): int {
+        return ($b['score'] <=> $a['score']) ?: strcmp($a['date'], $b['date']);
+    });
+    return $rows;
+}
+
+/**
+ * Оставить по одной записи на ник (лучший результат) и убрать анонимных.
+ */
+function best_by_name(array $rows): array
+{
+    $best = [];
+    foreach ($rows as $row) {
+        if ($row['name'] === 'Игрок') {
+            continue;   // результаты без никнейма в таблицу не попадают
+        }
+        $key = $row['name'];
+        if (!isset($best[$key]) || $row['score'] > $best[$key]['score']) {
+            $best[$key] = $row;
+        }
+    }
+    return sort_rows(array_values($best));
+}
+
+/**
+ * Прочитать, нормализовать и свернуть записи: один ник — один лучший результат.
  */
 function read_scores(string $file): array
 {
@@ -95,10 +124,7 @@ function read_scores(string $file): array
             'date' => is_string($item['date'] ?? null) ? substr($item['date'], 0, 16) : '',
         ];
     }
-    usort($rows, static function (array $a, array $b): int {
-        return ($b['score'] <=> $a['score']) ?: strcmp($a['date'], $b['date']);
-    });
-    return $rows;
+    return best_by_name($rows);
 }
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -133,8 +159,14 @@ if (!is_array($data)) {
     respond(400, ['error' => 'bad json']);
 }
 
+$name = norm_name($data['name'] ?? '');
+if ($name === 'Игрок') {
+    // Без никнейма результат в таблицу не попадает.
+    respond(200, ['ok' => true, 'skipped' => 'anonymous']);
+}
+
 $entry = [
-    'name' => norm_name($data['name'] ?? ''),
+    'name' => $name,
     'score' => norm_score($data['score'] ?? 0),
     'level' => norm_level($data['level'] ?? 1),
     'date' => date('d.m.Y'),
@@ -154,12 +186,31 @@ if (!flock($lock, LOCK_EX)) {
 }
 
 $rows = read_scores($DATA_FILE);
-$rows[] = $entry;
-usort($rows, static function (array $a, array $b): int {
-    return ($b['score'] <=> $a['score']) ?: strcmp($a['date'], $b['date']);
-});
+$found = false;
+foreach ($rows as $i => $row) {
+    if ($row['name'] === $entry['name']) {
+        $found = true;
+        if ($entry['score'] > $row['score']) {
+            $rows[$i] = $entry;   // новый личный рекорд — обновляем запись
+        }
+        // результат хуже — оставляем прежний рекорд
+        break;
+    }
+}
+if (!$found) {
+    $rows[] = $entry;
+}
+$rows = best_by_name($rows);
 if (count($rows) > MAX_STORED) {
     $rows = array_slice($rows, 0, COMPACT_TO);
+}
+
+$stored = $entry;
+foreach ($rows as $row) {
+    if ($row['name'] === $entry['name']) {
+        $stored = $row;
+        break;
+    }
 }
 
 $json = json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
@@ -172,4 +223,4 @@ if ($written === false) {
     respond(500, ['error' => 'write failed']);
 }
 
-respond(200, ['ok' => true, 'entry' => $entry]);
+respond(200, ['ok' => true, 'entry' => $stored]);

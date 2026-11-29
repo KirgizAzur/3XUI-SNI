@@ -158,7 +158,7 @@
     var body = document.getElementById('scoresBody');
     var empty = document.getElementById('scoresEmpty');
     if (!body) return;
-    var rows = list || loadScores();
+    var rows = normalizeScores(list || loadScores());
     body.innerHTML = '';
     if (!rows.length) { if (empty) empty.style.display = 'block'; return; }
     if (empty) empty.style.display = 'none';
@@ -183,29 +183,31 @@
     el.className = 'scores-status' + (kind ? ' ' + kind : '');
   }
 
-  function scoreKey(s) {
-    return [s.name || '', s.score || 0, s.level || 1, s.date || ''].join('|');
+  function normalizeScores(list) {
+    var best = {}, order = [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      if (!s || !s.name || s.name === 'Игрок') continue;
+      var item = {
+        name: s.name,
+        score: parseInt(s.score, 10) || 0,
+        level: parseInt(s.level, 10) || 1,
+        date: String(s.date || '')
+      };
+      if (!best[item.name]) {
+        best[item.name] = item;
+        order.push(item.name);
+      } else if (item.score > best[item.name].score) {
+        best[item.name] = item;
+      }
+    }
+    var out = order.map(function (n) { return best[n]; });
+    out.sort(function (a, b) { return b.score - a.score; });
+    return out.slice(0, 50);
   }
 
   function mergeScores(server, local) {
-    var out = [], seen = {};
-    function add(list) {
-      for (var i = 0; i < list.length; i++) {
-        var k = scoreKey(list[i]);
-        if (seen[k]) continue;
-        seen[k] = 1;
-        out.push({
-          name: list[i].name || 'Игрок',
-          score: parseInt(list[i].score, 10) || 0,
-          level: parseInt(list[i].level, 10) || 1,
-          date: String(list[i].date || '')
-        });
-      }
-    }
-    add(server);
-    add(local);
-    out.sort(function (a, b) { return b.score - a.score; });
-    return out.slice(0, 50);
+    return normalizeScores(server.concat(local));
   }
 
   function applyScores(list) {
@@ -248,6 +250,7 @@
 
   function postScore(entry) {
     if (typeof fetch !== 'function') return;
+    if (!entry || entry.name === 'Игрок') return;
     try {
       fetch(API_URL, {
         method: 'POST',
@@ -548,12 +551,25 @@
     if (score > best) { best = score; saveBest(best); }
     var entry = { name: playerName || 'Игрок', score: score, level: levelIndex + 1, date: fmtDate(new Date()) };
     var list = loadScores();
-    list.push(entry);
-    list.sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
+    if (entry.name !== 'Игрок') {
+      var found = false;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].name === entry.name) {
+          found = true;
+          if (entry.score > (parseInt(list[i].score, 10) || 0)) {
+            list[i] = entry;   // новый личный рекорд — обновляем
+          }
+          // хуже — старый рекорд остаётся
+          break;
+        }
+      }
+      if (!found) list.push(entry);
+    }
+    list.sort(function (a, b) { return (parseInt(b.score, 10) || 0) - (parseInt(a.score, 10) || 0); });
     saveScores(list);
     renderScores(list);
     updateHud();
-    postScore(entry);
+    if (entry.name !== 'Игрок') postScore(entry);
   }
 
   function endGame(title, text) {
@@ -947,7 +963,7 @@
     renderScores();
     fetchServerScores();
     updateHud();
-    showOverlay('Танчики', 'Введите никнейм для таблицы рекордов — или оставьте поле пустым, и сыграете как «Игрок».', 'Играть', newGame, { nick: true });
+    showOverlay('Танчики', 'Введите никнейм для таблицы рекордов. Если оставить поле пустым, сыграете как «Игрок» — такой результат в рекорды не попадёт.', 'Играть', newGame, { nick: true });
     requestAnimationFrame(frame);
   }
 
