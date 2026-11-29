@@ -94,6 +94,21 @@ button { font: inherit; }
 }
 .overlay-card h2 { font-size: 22px; margin-bottom: 8px; color: var(--amber); }
 .overlay-card p { color: var(--muted); font-size: 14.5px; margin-bottom: 18px; }
+.overlay-card .field { text-align: left; margin-bottom: 10px; }
+.overlay-card .field label {
+  display: block; font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--dim); margin-bottom: 6px;
+}
+.overlay-card .field input {
+  width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line2);
+  background: #0b0f16; color: var(--ink); font: 15px/1.3 var(--sans); outline: none;
+}
+.overlay-card .field input:focus { border-color: var(--amber); box-shadow: 0 0 0 3px rgba(255, 181, 58, .15); }
+.overlay-card .field input::placeholder { color: var(--dim); }
+.overlay-card .overlay-err {
+  color: var(--red); font-size: 12.5px; min-height: 16px;
+  margin: 0 0 10px; text-align: left;
+}
 .banner {
   position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
   background: rgba(8, 11, 18, .9); border: 1px solid var(--line2); color: var(--amber2);
@@ -112,6 +127,7 @@ button { font: inherit; }
 }
 .hud-label { font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 .hud-block b { font: 700 22px/1 var(--mono); color: var(--amber); font-variant-numeric: tabular-nums; }
+.hud-block b.hud-name { font: 600 15px/1.2 var(--sans); color: var(--green); letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
 .hud-block:nth-child(3) b { color: var(--green); }
 .hud-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .hud-actions .btn { flex: 1 1 auto; padding: 10px 12px; font-size: 13px; }

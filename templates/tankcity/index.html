@@ -44,7 +44,12 @@
         <div class="overlay" id="overlay">
           <div class="overlay-card">
             <h2 id="ovTitle">Танчики</h2>
-            <p id="ovText">Уничтожьте вражеские танки и защитите базу. Три уровня, управление стрелками.</p>
+            <p id="ovText">Введите никнейм и нажмите «Играть». Уничтожьте вражеские танки и защитите базу.</p>
+            <div class="field" id="nickField">
+              <label for="nickInput">Никнейм</label>
+              <input id="nickInput" type="text" maxlength="16" autocomplete="nickname" placeholder="Например, Комбат">
+            </div>
+            <p class="overlay-err" id="nickErr" aria-live="polite"></p>
             <button class="btn btn-primary" type="button" id="ovBtn">Играть</button>
           </div>
         </div>
@@ -52,6 +57,7 @@
       </div>
 
       <aside class="hud" aria-label="Показатели игры">
+        <div class="hud-block"><span class="hud-label">Игрок</span><b id="hudName" class="hud-name">—</b></div>
         <div class="hud-block"><span class="hud-label">Счёт</span><b id="hudScore">0</b></div>
         <div class="hud-block"><span class="hud-label">Рекорд</span><b id="hudBest">0</b></div>
         <div class="hud-block"><span class="hud-label">Уровень</span><b id="hudLevel">1</b></div>
@@ -112,7 +118,7 @@
       <p class="lead">Лучшие результаты сохраняются в этом браузере. Загляните в таблицу после партии — возможно, сегодня ваш день.</p>
       <div class="panel" style="padding: 8px 12px;">
         <table class="scores-table">
-          <thead><tr><th>#</th><th>Очки</th><th>Уровень</th><th>Дата</th></tr></thead>
+          <thead><tr><th>#</th><th>Ник</th><th>Очки</th><th>Уровень</th><th>Дата</th></tr></thead>
           <tbody id="scoresBody"></tbody>
         </table>
         <div class="empty" id="scoresEmpty">Пока пусто — сыграйте партию, и результат появится здесь.</div>

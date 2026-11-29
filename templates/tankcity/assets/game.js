@@ -91,6 +91,7 @@
   };
 
   var state = 'ready';
+  var playerName = '';
   var levelIndex = 0, levelConfig = LEVELS[0];
   var score = 0, best = 0, lives = 3;
   var map = null, player = null, enemies = [], bullets = [], particles = [];
@@ -143,6 +144,8 @@
   /* ---------- Хранилище ---------- */
   function loadBest() { try { return parseInt(localStorage.getItem('tankcity.best') || '0', 10) || 0; } catch (e) { return 0; } }
   function saveBest(v) { try { localStorage.setItem('tankcity.best', String(v)); } catch (e) {} }
+  function loadNick() { try { return localStorage.getItem('tankcity.nick') || ''; } catch (e) { return ''; } }
+  function saveNick(v) { try { localStorage.setItem('tankcity.nick', v); } catch (e) {} }
   function loadScores() { try { var a = JSON.parse(localStorage.getItem('tankcity.scores') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function saveScores(a) { try { localStorage.setItem('tankcity.scores', JSON.stringify(a.slice(0, 8))); } catch (e) {} }
   function fmtDate(d) {
@@ -159,11 +162,12 @@
     if (empty) empty.style.display = 'none';
     list.forEach(function (s, i) {
       var tr = document.createElement('tr');
-      var tds = [i + 1, s.score || 0, s.level || 1, s.date || ''];
+      var tds = [i + 1, s.name || 'Игрок', s.score || 0, s.level || 1, s.date || ''];
       tds.forEach(function (v, k) {
         var td = document.createElement('td');
         td.textContent = String(v);
         if (k === 0) td.style.color = 'var(--amber)';
+        if (k === 1) td.style.color = 'var(--ink)';
         tr.appendChild(td);
       });
       body.appendChild(tr);
@@ -431,6 +435,19 @@
   }
 
   function newGame() {
+    if (nickInput) {
+      var v = nickInput.value.replace(/\s+/g, ' ').trim();
+      if (!v) {
+        if (nickErr) nickErr.textContent = 'Введите никнейм — он попадёт в таблицу рекордов.';
+        nickInput.focus();
+        return;
+      }
+      playerName = v.slice(0, 16);
+      nickInput.value = playerName;
+      saveNick(playerName);
+    } else {
+      playerName = 'Игрок';
+    }
     score = 0;
     lives = 3;
     levelIndex = 0;
@@ -443,7 +460,7 @@
   function saveResult() {
     if (score > best) { best = score; saveBest(best); }
     var list = loadScores();
-    list.push({ score: score, level: levelIndex + 1, date: fmtDate(new Date()) });
+    list.push({ name: playerName || 'Игрок', score: score, level: levelIndex + 1, date: fmtDate(new Date()) });
     list.sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
     saveScores(list);
     renderScores();
@@ -454,13 +471,13 @@
     if (state === 'over' || state === 'win') return;
     state = 'over';
     saveResult();
-    showOverlay(title, text, 'Играть снова', newGame);
+    showOverlay(title, text, 'Играть снова', newGame, { nick: true });
   }
   function winGame() {
     if (state === 'over' || state === 'win') return;
     state = 'win';
     saveResult();
-    showOverlay('Победа!', 'Все уровни пройдены. Итоговый счёт: ' + score, 'Играть снова', newGame);
+    showOverlay('Победа!', 'Все уровни пройдены. Итоговый счёт: ' + score, 'Играть снова', newGame, { nick: true });
   }
 
   function respawnPlayer() {
@@ -474,6 +491,7 @@
 
   /* ---------- HUD и оверлей ---------- */
   function updateHud() {
+    setText('hudName', playerName || '—');
     setText('hudScore', score);
     setText('hudBest', best);
     setText('hudLevel', levelIndex + 1);
@@ -485,14 +503,25 @@
   var ovTitle = document.getElementById('ovTitle');
   var ovText = document.getElementById('ovText');
   var ovBtn = document.getElementById('ovBtn');
+  var nickField = document.getElementById('nickField');
+  var nickInput = document.getElementById('nickInput');
+  var nickErr = document.getElementById('nickErr');
   var bannerEl = document.getElementById('banner');
   var bannerTimer = null;
 
-  function showOverlay(title, text, btnLabel, handler) {
+  if (nickInput) {
+    nickInput.addEventListener('input', function () { if (nickErr) nickErr.textContent = ''; });
+  }
+
+  function showOverlay(title, text, btnLabel, handler, opts) {
+    opts = opts || {};
     if (!overlay) return;
     if (ovTitle) ovTitle.textContent = title;
     if (ovText) ovText.textContent = text;
     if (ovBtn) { ovBtn.textContent = btnLabel; ovBtn.onclick = handler; }
+    if (nickField) nickField.style.display = opts.nick ? '' : 'none';
+    if (nickErr) nickErr.textContent = '';
+    if (opts.nick && nickInput && !nickInput.value) nickInput.value = playerName || loadNick();
     overlay.classList.remove('hidden');
   }
   function hideOverlay() { if (overlay) overlay.classList.add('hidden'); }
@@ -508,7 +537,7 @@
     if (state === 'playing') {
       state = 'paused';
       dirStack.length = 0;
-      showOverlay('Пауза', 'Игра приостановлена.', 'Продолжить', function () { state = 'playing'; hideOverlay(); });
+      showOverlay('Пауза', 'Игра приостановлена.', 'Продолжить', function () { state = 'playing'; hideOverlay(); }, { nick: false });
     } else if (state === 'paused') {
       state = 'playing';
       hideOverlay();
@@ -743,6 +772,14 @@
   }
 
   document.addEventListener('keydown', function (e) {
+    var tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') {
+      if (e.key === 'Enter') {
+        if (state === 'ready' || state === 'over' || state === 'win') { if (ovBtn) ovBtn.click(); }
+        else if (state === 'paused') { state = 'playing'; hideOverlay(); }
+      }
+      return;
+    }
     var k = e.key;
     var dir = KEY_DIR[k];
     var gameKey = dir || k === ' ' || k === 'Enter' || k === 'p' || k === 'P' || k === 'r' || k === 'R';
@@ -793,7 +830,14 @@
   })();
 
   var startBtn = document.getElementById('topStart');
-  if (startBtn) startBtn.addEventListener('click', function () { newGame(); });
+  if (startBtn) startBtn.addEventListener('click', function () {
+    if (state === 'ready') {
+      if (overlay) overlay.classList.remove('hidden');
+      if (nickInput) nickInput.focus();
+      return;
+    }
+    newGame();
+  });
   var pauseBtn = document.getElementById('pauseBtn');
   if (pauseBtn) pauseBtn.addEventListener('click', function () { togglePause(); });
   var restartBtn = document.getElementById('restartBtn');
@@ -810,15 +854,16 @@
   /* ---------- Старт ---------- */
   function init() {
     best = loadBest();
+    playerName = loadNick();
     map = parseMap(MAPS[0]);
     levelConfig = LEVELS[0];
-    spawnRemaining = 0;
+    spawnRemaining = levelConfig.total;
     baseAlive = true;
     state = 'ready';
     setText('year', new Date().getFullYear());
     renderScores();
     updateHud();
-    showOverlay('Танчики', 'Уничтожьте вражеские танки и защитите базу. Управление стрелками, огонь — пробел.', 'Играть', newGame);
+    showOverlay('Танчики', 'Введите никнейм и нажмите «Играть». Уничтожьте вражеские танки и защитите базу.', 'Играть', newGame, { nick: true });
     requestAnimationFrame(frame);
   }
 
