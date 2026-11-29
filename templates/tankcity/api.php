@@ -132,10 +132,21 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'GET') {
     if (isset($_GET['health'])) {
         $rows = read_scores($DATA_FILE);
+        $user = '';
+        if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
+            $pw = @posix_getpwuid(posix_geteuid());
+            if (is_array($pw) && isset($pw['name'])) {
+                $user = (string) $pw['name'];
+            }
+        }
         respond(200, [
             'ok' => true,
             'writable' => is_writable(__DIR__),
             'stored' => count($rows),
+            'user' => $user,
+            'dir' => __DIR__,
+            'file' => is_file($DATA_FILE),
+            'file_writable' => is_file($DATA_FILE) ? is_writable($DATA_FILE) : null,
         ]);
     }
     $rows = read_scores($DATA_FILE);

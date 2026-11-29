@@ -231,7 +231,9 @@
       .then(function (health) {
         if (!health || health.ok !== true) throw new Error('bad health');
         if (health.writable === false) {
-          setScoresStatus('PHP работает, но каталог сайта недоступен для записи — общие рекорды не сохранятся. Дайте права на запись (chmod/chown).', 'err');
+          var who = health.user ? (' (пользователь ' + health.user + ')') : '';
+          var dir = health.dir || 'каталог сайта';
+          setScoresStatus('PHP работает' + who + ', но каталог ' + dir + ' недоступен для записи — общие рекорды не сохранятся. Выполните на сервере: chown -R ' + (health.user || 'www-data') + ': ' + dir + '  или  chmod 775 ' + dir, 'err');
         } else {
           setScoresStatus('Общие рекорды включены: scores.json на сервере.', 'ok');
         }
