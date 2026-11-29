@@ -186,6 +186,7 @@ describe_template() {
     case "$1" in
         pixel-ping) echo "тест скорости (PIXELPING), RU" ;;
         pixelport) echo "пиксельное ТВ и ретро-игры (PIXELPORT), RU" ;;
+        meridian) echo "корпоративный сайт веб-студии (Меридиан), RU" ;;
         *) echo "статический сайт" ;;
     esac
 }
@@ -537,6 +538,11 @@ ${http2_line}
         gzip off;
         default_type application/octet-stream;
         add_header Cache-Control "no-store";
+    }
+
+    location = /api/contact {
+        default_type application/json;
+        return 200 '{"ok":true}';
     }
 
     location / {
