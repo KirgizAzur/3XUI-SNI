@@ -199,8 +199,16 @@
   }
 
   /* ---------- Хранилище ---------- */
-  function loadBest() { try { return parseInt(localStorage.getItem('tankcity.best') || '0', 10) || 0; } catch (e) { return 0; } }
-  function saveBest(v) { try { localStorage.setItem('tankcity.best', String(v)); } catch (e) {} }
+  // Рекорд в HUD — это лучший результат из таблицы рекордов, а не отдельное
+  // «личное» значение.
+  function recalcBest(list) {
+    var top = 0;
+    for (var i = 0; i < list.length; i++) {
+      var v = parseInt(list[i].score, 10) || 0;
+      if (v > top) top = v;
+    }
+    best = top;
+  }
   function loadNick() { try { return localStorage.getItem('tankcity.nick') || ''; } catch (e) { return ''; } }
   function saveNick(v) { try { localStorage.setItem('tankcity.nick', v); } catch (e) {} }
 
@@ -276,12 +284,8 @@
 
   function applyScores(list) {
     renderScores(list);
-    var top = 0;
-    for (var i = 0; i < list.length; i++) {
-      var v = parseInt(list[i].score, 10) || 0;
-      if (v > top) top = v;
-    }
-    if (top > best) { best = top; saveBest(best); updateHud(); }
+    recalcBest(list);
+    updateHud();
   }
 
   function fetchServerScores() {
@@ -619,7 +623,6 @@
   }
 
   function saveResult() {
-    if (score > best) { best = score; saveBest(best); }
     var entry = { name: playerName || 'Игрок', score: score, level: levelIndex + 1, date: fmtDate(new Date()) };
     var list = loadScores();
     var found = false;
@@ -637,6 +640,7 @@
     list.sort(function (a, b) { return (parseInt(b.score, 10) || 0) - (parseInt(a.score, 10) || 0); });
     saveScores(list);
     renderScores(list);
+    recalcBest(normalizeScores(list));
     updateHud();
     // В базу на сервер уходят только результаты с никнеймом.
     // Анонимный «Игрок» остаётся в кэше браузера под этим ником.
@@ -1032,7 +1036,8 @@
 
   /* ---------- Старт ---------- */
   function init() {
-    best = loadBest();
+    best = 0;
+    try { localStorage.removeItem('tankcity.best'); } catch (e) {}
     playerName = loadNick();
     map = parseMap(MAPS[0]);
     levelConfig = LEVELS[0];
@@ -1041,9 +1046,10 @@
     state = 'ready';
     setText('year', new Date().getFullYear());
     renderScores();
+    recalcBest(normalizeScores(loadScores()));
     fetchServerScores();
     updateHud();
-    showOverlay('Танчики', 'Введите никнейм для таблицы рекордов. Если оставить поле пустым, сыграете как «Игрок» — такой результат в рекорды не попадёт.', 'Играть', newGame, { nick: true });
+    showOverlay('Танчики', 'Введите никнейм: с ником результат попадёт в общую таблицу. Без ника сыграете как «Игрок» — результат останется только в этом браузере.', 'Играть', newGame, { nick: true });
     requestAnimationFrame(frame);
   }
 
