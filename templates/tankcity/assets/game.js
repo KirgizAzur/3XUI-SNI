@@ -111,13 +111,111 @@
     ]
   ];
 
+  /* MAPGEN-START */
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /*
+   * Детерминированная карта для уровня: один и тот же номер уровня всегда даёт
+   * одну и ту же карту. Гарантируем: пустые спавны, открытые «магистрали»
+   * (колонки 0/6/12 и нижний ряд), защита базы и проходимость от игрока до базы.
+   */
+  function makeLevelMap(levelIndex) {
+    var t = Math.min(1, levelIndex / (LEVEL_COUNT - 1));
+    var rnd = mulberry32(0x51ED2701 ^ (levelIndex * 7919));
+    var g = [];
+    var r, c;
+    for (r = 0; r < ROWS; r++) {
+      var row = [];
+      for (c = 0; c < COLS; c++) row.push('.');
+      g.push(row);
+    }
+
+    var style = Math.floor(rnd() * 3);          // 0 — россыпь, 1 — крепости, 2 — лабиринт
+    var density = 0.10 + t * 0.14;              // общая плотность 10%..24%
+    var steelShare = 0.10 + t * 0.28;           // доля стали среди стен
+
+    function pickWall() {
+      var x = rnd();
+      if (x < steelShare) return 'S';
+      if (x < steelShare + 0.10) return 'W';
+      if (x < steelShare + 0.22) return 'T';
+      return 'B';
+    }
+    function put(cc, rr, ch) {
+      g[rr][cc] = ch;
+      g[rr][COLS - 1 - cc] = ch;
+    }
+
+    if (style === 0) {
+      for (r = 1; r <= 11; r++) {
+        for (c = 1; c <= 5; c++) {
+          if (rnd() < density) put(c, r, pickWall());
+        }
+      }
+    } else if (style === 1) {
+      for (r = 2; r <= 10; r += 4) {
+        for (c = 2; c <= 4; c += 2) {
+          if (rnd() < 0.6) continue;
+          put(c - 1, r, 'B');
+          put(c + 1, r, 'B');
+          g[r - 1][c] = 'B';
+          g[r + 1][c] = 'B';
+          if (rnd() < 0.4) g[r][c] = 'S';
+        }
+      }
+      for (r = 1; r <= 11; r++) {
+        for (c = 1; c <= 5; c++) {
+          if (rnd() < density * 0.5) put(c, r, pickWall());
+        }
+      }
+    } else {
+      for (r = 2; r <= 10; r += 3) {
+        if (rnd() < 0.7) {
+          var c0 = 1 + Math.floor(rnd() * 3);
+          var c1 = Math.min(5, c0 + 2 + Math.floor(rnd() * 2));
+          for (c = c0; c <= c1; c++) put(c, r, rnd() < 0.2 ? 'S' : 'B');
+        }
+      }
+      for (c = 2; c <= 4; c++) {
+        if (rnd() < 0.6) {
+          var r0 = 2 + Math.floor(rnd() * 4);
+          var r1 = Math.min(10, r0 + 2 + Math.floor(rnd() * 2));
+          for (r = r0; r <= r1; r++) put(c, r, rnd() < 0.2 ? 'S' : 'B');
+        }
+      }
+    }
+
+    // «Магистрали»: колонки 0/6/12 и верхний/нижний ряды остаются открытыми.
+    for (r = 0; r < ROWS; r++) { g[r][0] = '.'; g[r][6] = '.'; g[r][COLS - 1] = '.'; }
+    for (c = 0; c < COLS; c++) { g[0][c] = '.'; g[ROWS - 1][c] = '.'; }
+
+    // Защита базы, база и спавны.
+    g[11][5] = 'B'; g[11][6] = 'B'; g[11][7] = 'B';
+    g[12][5] = 'B'; g[12][7] = 'B';
+    g[12][4] = '.';
+    g[12][6] = 'E';
+    g[0][0] = '.'; g[0][6] = '.'; g[0][COLS - 1] = '.';
+
+    return g.map(function (row) { return row.join(''); });
+  }
+  /* MAPGEN-END */
+
   var LEVEL_COUNT = 100;
   var LEVELS = (function () {
     var list = [];
     for (var i = 0; i < LEVEL_COUNT; i++) {
       var t = i / (LEVEL_COUNT - 1);            // 0 — старт, 1 — финал
       list.push({
-        map: MAPS[i % MAPS.length],             // карты идут по кругу
+        // первые уровни — ручные карты, дальше у каждого уровня своя.
+        map: i < MAPS.length ? MAPS[i] : makeLevelMap(i),
         total: 9 + Math.round(t * 31),          // 9 → 40 врагов за уровень
         maxAlive: 3 + Math.round(t * 5),        // 3 → 8 врагов одновременно
         speed: 52 + Math.round(t * 52),         // 52 → 104 px/с
