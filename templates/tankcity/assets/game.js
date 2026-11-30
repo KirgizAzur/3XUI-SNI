@@ -277,7 +277,12 @@
     return m;
   }
   function aligned(c) { return c * TILE + LANE; }
-  function setText(id, v) { var el = document.getElementById(id); if (el) el.textContent = String(v); }
+  function setText(id, v) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var s = String(v);
+    if (el.textContent !== s) el.textContent = s;
+  }
 
   /* ---------- Звук ---------- */
   function sfx(kind) {
@@ -908,7 +913,10 @@
     setText('hudScore', score);
     setText('hudBest', best);
     setText('hudLevel', levelIndex + 1);
-    setText('hudEnemies', Math.max(0, spawnRemaining) + enemies.length);
+    // Считаем только живых: убитый танк не должен «висеть» в счётчике.
+    var alive = 0;
+    for (var i = 0; i < enemies.length; i++) if (enemies[i].alive) alive++;
+    setText('hudEnemies', Math.max(0, spawnRemaining) + alive);
     setText('hudLives', Math.max(0, lives));
   }
 
@@ -1153,6 +1161,7 @@
       spawnTick(dt);
       for (var i = 0; i < enemies.length; i++) updateEnemy(enemies[i], dt);
       enemies = enemies.filter(function (e) { return e.alive; });
+      updateHud();
       updateBullets(dt);
       updateParticles(dt);
       var aliveCount = 0;
