@@ -224,6 +224,7 @@
         speed: 52 + Math.round(t * 52),         // 52 → 104 px/с
         fire: 1.8 - t * 1.25,                   // пауза между выстрелами 1.8 → 0.55 с
         spawnGap: 1.8 - t * 1.05,               // интервал спавна 1.8 → 0.75 с
+        smart: t,                               // «ум» врагов: 0 → 1
         boss: boss
       });
     }
@@ -648,12 +649,30 @@
       if (!rectBlocked(e.x + DX[d] * 6, e.y + DY[d] * 6, e)) free.push(d);
     });
     if (!free.length) return e.dir;
-    if (Math.random() < 0.65) {
+
+    var smart = levelConfig.smart || 0;
+    if (Math.random() < 0.55 + smart * 0.4) {
       var ex = e.x + TANK / 2, ey = e.y + TANK / 2;
-      var bx = BASE_C * TILE + TILE / 2, by = BASE_R * TILE + TILE / 2;
-      var dx = bx - ex, dy = by - ey;
+      var tx, ty;
+      if (player && player.alive && Math.random() < smart * 0.6) {
+        // Умные враги охотятся именно на игрока, а не только на базу.
+        tx = player.x + TANK / 2;
+        ty = player.y + TANK / 2;
+      } else {
+        tx = BASE_C * TILE + TILE / 2;
+        ty = BASE_R * TILE + TILE / 2;
+      }
+      var dx = tx - ex, dy = ty - ey;
       var want = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
       if (free.indexOf(want) >= 0) return want;
+      // Иначе — свободное направление, ближайшее к цели.
+      var best = free[0], bestD = Infinity;
+      for (var i = 0; i < free.length; i++) {
+        var d = free[i];
+        var dist = Math.abs(tx - (ex + DX[d] * TILE)) + Math.abs(ty - (ey + DY[d] * TILE));
+        if (dist < bestD) { bestD = dist; best = d; }
+      }
+      return best;
     }
     return free[Math.floor(Math.random() * free.length)];
   }
@@ -684,13 +703,15 @@
   }
 
   function enemyAims(e) {
+    var smart = levelConfig.smart || 0;
+    var tol = TILE * (0.6 + smart * 0.5);   // с ростом уровня стреляют «по линии шире»
     var ex = e.x + TANK / 2, ey = e.y + TANK / 2;
     if (player && player.alive) {
       var px = player.x + TANK / 2, py = player.y + TANK / 2;
-      if (Math.abs(ex - px) < TILE * 0.6 || Math.abs(ey - py) < TILE * 0.6) return true;
+      if (Math.abs(ex - px) < tol || Math.abs(ey - py) < tol) return true;
     }
     var bx = BASE_C * TILE + TILE / 2, by = BASE_R * TILE + TILE / 2;
-    return Math.abs(ex - bx) < TILE * 0.6 || Math.abs(ey - by) < TILE * 0.6;
+    return Math.abs(ex - bx) < tol || Math.abs(ey - by) < tol;
   }
 
   function updateEnemy(e, dt) {
@@ -714,11 +735,16 @@
 
     e.fireCd = Math.max(0, e.fireCd - dt);
     if (e.fireCd <= 0) {
-      if (enemyAims(e) || Math.random() < 0.5) fire(e);
+      var smart = levelConfig.smart || 0;
+      if (enemyAims(e) || Math.random() < 0.35 + smart * 0.5) fire(e);
       else e.fireCd = 0.25;
     }
     e.dirTimer -= dt;
-    if (e.dirTimer <= 0) { e.dir = chooseDir(e); e.dirTimer = 0.6 + Math.random() * 1.4; }
+    if (e.dirTimer <= 0) {
+      var smart2 = levelConfig.smart || 0;
+      e.dir = chooseDir(e);
+      e.dirTimer = 0.6 - smart2 * 0.35 + Math.random() * (1.4 - smart2 * 0.8);
+    }
     var moved = moveTank(e, dt);
     if (!moved) { e.dir = chooseDir(e); e.dirTimer = 0.2; }
   }
