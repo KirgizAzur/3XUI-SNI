@@ -85,12 +85,14 @@ button { font: inherit; }
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   background: rgba(5, 7, 12, .78); border-radius: var(--radius);
   backdrop-filter: blur(2px); transition: opacity .18s;
+  overflow: hidden; padding: 10px;
 }
 .overlay.hidden { display: none; }
 .overlay-card {
   width: min(86%, 340px); background: var(--panel); border: 1px solid var(--line2);
   border-radius: 14px; padding: 22px; text-align: center;
   box-shadow: 0 20px 40px -20px #000;
+  max-height: 100%; overflow-y: auto;
 }
 .overlay-card h2 { font-size: 22px; margin-bottom: 8px; color: var(--amber); }
 .overlay-card p { color: var(--muted); font-size: 14.5px; margin-bottom: 18px; }
@@ -242,4 +244,17 @@ kbd {
   .dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 5px; }
   .dpad button { border-radius: 9px; font-size: 16px; }
   .fire-btn { width: 74px; height: 74px; font-size: 11px; }
+
+  /* Оверлей с ником не должен вылезать за пределы поля. */
+  .overlay { padding: 6px; }
+  .overlay-card { padding: 14px; width: min(94%, 360px); }
+  .overlay-card h2 { font-size: 19px; margin-bottom: 6px; }
+  .overlay-card p { font-size: 13px; margin-bottom: 12px; }
+  .overlay-card .field { margin-bottom: 8px; }
+  .overlay-card .field label { font-size: 10.5px; margin-bottom: 4px; }
+  .overlay-card .field input { padding: 8px 10px; font-size: 14px; }
+  .overlay-card .btn { padding: 9px 16px; font-size: 14px; }
+
+  /* Таблица рекордов: компактнее и с горизонтальной прокруткой при нехватке места. */
+  .scores-table th, .scores-table td { padding: 6px 8px; font-size: 12px; white-space: nowrap; }
 }
