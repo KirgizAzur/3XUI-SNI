@@ -1260,15 +1260,6 @@
     }
   })();
 
-  var startBtn = document.getElementById('topStart');
-  if (startBtn) startBtn.addEventListener('click', function () {
-    if (state === 'ready') {
-      if (overlay) overlay.classList.remove('hidden');
-      if (nickInput) nickInput.focus();
-      return;
-    }
-    newGame();
-  });
   var pauseBtn = document.getElementById('pauseBtn');
   if (pauseBtn) pauseBtn.addEventListener('click', function () { togglePause(); });
   var restartBtn = document.getElementById('restartBtn');

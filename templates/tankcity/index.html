@@ -27,12 +27,6 @@
       </svg>
       ТАНЧИКИ<span>онлайн</span>
     </a>
-    <nav class="nav" aria-label="Навигация">
-      <a href="#play">Играть</a>
-      <a href="#how">Как играть</a>
-      <a href="#scores">Рекорды</a>
-    </nav>
-    <button class="btn btn-primary" type="button" id="topStart">Играть</button>
   </div>
 </header>
 
@@ -60,7 +54,7 @@
         <div class="hud-block"><span class="hud-label">Счёт</span><b id="hudScore">—</b></div>
         <div class="hud-block"><span class="hud-label">Рекорд</span><b id="hudBest">—</b></div>
         <div class="hud-block"><span class="hud-label">Уровень</span><b id="hudLevel">—</b></div>
-        <div class="hud-block"><span class="hud-label">Врагов осталось</span><b id="hudEnemies">—</b></div>
+        <div class="hud-block"><span class="hud-label"><span class="lbl-long">Врагов осталось</span><span class="lbl-short">Враги</span></span><b id="hudEnemies">—</b></div>
         <div class="hud-block"><span class="hud-label">Жизни</span><b id="hudLives">—</b></div>
         <div class="hud-actions">
           <button class="btn btn-ghost" type="button" id="pauseBtn">Пауза</button>
@@ -88,13 +82,21 @@
       <h2>Как играть</h2>
       <p class="lead">Цель — уничтожить все вражеские танки на уровне и не дать им снести базу. База — это золотой щит внизу поля; если её уничтожат, партия заканчивается.</p>
       <div class="grid-2">
-        <div class="panel">
-          <h3>Управление</h3>
+        <div class="panel help-pc">
+          <h3>Управление (компьютер)</h3>
           <ul class="keys">
             <li><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd><span>движение (или WASD)</span></li>
             <li><kbd>Пробел</kbd><span>выстрел</span></li>
             <li><kbd>P</kbd><span>пауза</span></li>
             <li><kbd>R</kbd><span>начать заново</span></li>
+          </ul>
+        </div>
+        <div class="panel help-phone">
+          <h3>Управление (телефон)</h3>
+          <ul>
+            <li>Крестовина под полем — движение: вверх, вниз, влево, вправо.</li>
+            <li>Круглая кнопка «ОГОНЬ» справа — выстрел.</li>
+            <li>Кнопки «Пауза» и «Заново» — в статистике над полем.</li>
           </ul>
         </div>
         <div class="panel">

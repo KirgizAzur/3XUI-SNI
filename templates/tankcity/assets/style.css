@@ -159,6 +159,8 @@ button { font: inherit; }
   padding: 20px;
 }
 .panel h3 { font-size: 15px; letter-spacing: .04em; color: var(--amber); margin-bottom: 12px; }
+.help-phone { display: none; }
+.lbl-short { display: none; }
 .keys { display: grid; gap: 10px; }
 .keys li { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 15px; }
 kbd {
@@ -196,11 +198,48 @@ kbd {
 @media (max-width: 900px) {
   .play-grid { grid-template-columns: 1fr; justify-items: center; }
   .stage { max-width: min(520px, 100%); }
-  .hud { width: 100%; max-width: 520px; grid-template-columns: 1fr 1fr; }
+  .hud { width: 100%; max-width: 520px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hud-actions { grid-column: 1 / -1; }
   .grid-2 { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px), (hover: none) {
   .touch { display: block; }
   .nav { display: none; }
+  .help-pc { display: none; }
+  .help-phone { display: block; }
+
+  .topbar-in { height: 54px; }
+  .play { padding: 10px 0 8px; }
+  .play-grid { gap: 10px; }
+
+  /* Статистика — компактной полосой НАД полем, чтобы поле помещалось на экране. */
+  .hud {
+    order: -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+    max-width: 520px;
+  }
+  .hud-block { padding: 6px 8px; border-radius: 8px; min-width: 0; overflow: hidden; }
+  .hud-label { font-size: 9px; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lbl-long { display: none; }
+  .lbl-short { display: inline; }
+  .hud-block b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hud-block b.hud-name { font-size: 12px; max-width: 100%; }
+  .hud-actions { grid-column: 1 / -1; display: flex; gap: 6px; margin-top: 0; }
+  .hud-actions .btn { flex: 1 1 0; padding: 8px 6px; font-size: 12px; }
+
+  /* Поле подстраивается под высоту экрана: управление остаётся видимым. */
+  .stage { max-width: min(520px, 100%, calc(100vh - 355px)); }
+  @supports (height: 100dvh) {
+    .stage { max-width: min(520px, 100%, calc(100dvh - 355px)); }
+  }
+  #game { border-radius: 10px; }
+
+  .touch { margin-top: 10px; }
+  .touch-in { justify-content: space-between; gap: 14px; }
+  .dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 5px; }
+  .dpad button { border-radius: 9px; font-size: 16px; }
+  .fire-btn { width: 74px; height: 74px; font-size: 11px; }
 }
