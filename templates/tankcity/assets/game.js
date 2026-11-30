@@ -213,14 +213,18 @@
     var list = [];
     for (var i = 0; i < LEVEL_COUNT; i++) {
       var t = i / (LEVEL_COUNT - 1);            // 0 — старт, 1 — финал
+      var boss = ((i + 1) % 10 === 0);          // каждый 10-й уровень — с боссом
+      var total = 9 + Math.round(t * 31);       // 9 → 40 врагов за уровень
+      if (boss) total = Math.max(3, total - 1); // последний «враг» — это босс
       list.push({
         // первые уровни — ручные карты, дальше у каждого уровня своя.
         map: i < MAPS.length ? MAPS[i] : makeLevelMap(i),
-        total: 9 + Math.round(t * 31),          // 9 → 40 врагов за уровень
+        total: total,
         maxAlive: 3 + Math.round(t * 5),        // 3 → 8 врагов одновременно
         speed: 52 + Math.round(t * 52),         // 52 → 104 px/с
         fire: 1.8 - t * 1.25,                   // пауза между выстрелами 1.8 → 0.55 с
-        spawnGap: 1.8 - t * 1.05                // интервал спавна 1.8 → 0.75 с
+        spawnGap: 1.8 - t * 1.05,               // интервал спавна 1.8 → 0.75 с
+        boss: boss
       });
     }
     return list;
@@ -232,6 +236,7 @@
     { tracks: '#3a2410', hull: '#a8642a', turret: '#d99a47', barrel: '#ffd9a0' },
     { tracks: '#2a1f3a', hull: '#6d5aa8', turret: '#9a86d8', barrel: '#d6c8ff' }
   ];
+  var BOSS_STYLE = { tracks: '#241010', hull: '#7c1a1a', turret: '#c9302a', barrel: '#ffd166' };
 
   var DX = { up: 0, right: 1, down: 0, left: -1 };
   var DY = { up: -1, right: 0, down: 1, left: 0 };
@@ -252,6 +257,7 @@
   var score = 0, best = 0, lives = 3;
   var map = null, player = null, enemies = [], bullets = [], particles = [];
   var spawnRemaining = 0, spawnTimer = 0, respawnTimer = 0, levelClearTimer = 0;
+  var bossSpawned = false;
   var baseAlive = true, waterPhase = 0, lastTs = 0;
   var dirStack = [];
   var soundOn = true, AC = null;
@@ -471,7 +477,8 @@
       speed: o.speed, isPlayer: !!o.isPlayer, style: o.style,
       alive: true, fireCd: 0, fireDelay: o.fireDelay || 0.5,
       bulletsMax: o.bulletsMax || 1, invuln: o.invuln || 0,
-      spawnAnim: 0, dirTimer: 0.5
+      spawnAnim: 0, dirTimer: 0.5,
+      isBoss: !!o.isBoss, hp: o.hp || 1, maxHp: o.hp || 1, hitFlash: 0
     };
   }
 
@@ -605,6 +612,18 @@
       } else {
         respawnTimer = 0.8;
       }
+    } else if (t.isBoss) {
+      t.hp -= 1;
+      t.hitFlash = 0.28;
+      sfx('hit');
+      burst(t.x + TANK / 2, t.y + TANK / 2, '#ffb04a', 8, 0.3);
+      if (t.hp <= 0) {
+        t.alive = false;
+        score += 500;
+        updateHud();
+        burst(t.x + TANK / 2, t.y + TANK / 2, '#ff5c3a', 26, 0.9);
+        sfx('boom');
+      }
     } else {
       t.alive = false;
       score += 100;
@@ -639,6 +658,31 @@
     return free[Math.floor(Math.random() * free.length)];
   }
 
+  // Босс умнее: идёт за игроком (или к базе), а не просто «куда-нибудь».
+  function bossChooseDir(e) {
+    var free = [];
+    ['up', 'right', 'down', 'left'].forEach(function (d) {
+      if (!rectBlocked(e.x + DX[d] * 6, e.y + DY[d] * 6, e)) free.push(d);
+    });
+    if (!free.length) return e.dir;
+    var tx, ty;
+    if (player && player.alive) {
+      tx = player.x + TANK / 2;
+      ty = player.y + TANK / 2;
+    } else {
+      tx = BASE_C * TILE + TILE / 2;
+      ty = BASE_R * TILE + TILE / 2;
+    }
+    var dx = tx - (e.x + TANK / 2), dy = ty - (e.y + TANK / 2);
+    var horiz = dx > 0 ? 'right' : 'left';
+    var vert = dy > 0 ? 'down' : 'up';
+    var order = Math.abs(dx) > Math.abs(dy) ? [horiz, vert] : [vert, horiz];
+    for (var i = 0; i < order.length; i++) {
+      if (free.indexOf(order[i]) >= 0) return order[i];
+    }
+    return free[Math.floor(Math.random() * free.length)];
+  }
+
   function enemyAims(e) {
     var ex = e.x + TANK / 2, ey = e.y + TANK / 2;
     if (player && player.alive) {
@@ -652,6 +696,22 @@
   function updateEnemy(e, dt) {
     if (!e.alive) return;
     if (e.spawnAnim > 0) { e.spawnAnim -= dt; if (e.spawnAnim < 0) e.spawnAnim = 0; return; }
+    if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+
+    if (e.isBoss) {
+      // Босс: чаще стреляет, видит игрока, ходит активнее.
+      e.fireCd = Math.max(0, e.fireCd - dt);
+      if (e.fireCd <= 0) {
+        if (enemyAims(e) || Math.random() < 0.7) fire(e);
+        else e.fireCd = 0.15;
+      }
+      e.dirTimer -= dt;
+      if (e.dirTimer <= 0) { e.dir = bossChooseDir(e); e.dirTimer = 0.35 + Math.random() * 0.5; }
+      var movedB = moveTank(e, dt);
+      if (!movedB) { e.dir = bossChooseDir(e); e.dirTimer = 0.1; }
+      return;
+    }
+
     e.fireCd = Math.max(0, e.fireCd - dt);
     if (e.fireCd <= 0) {
       if (enemyAims(e) || Math.random() < 0.5) fire(e);
@@ -680,6 +740,29 @@
     updateHud();
   }
 
+  // Босс выходит последним: когда обычные враги уровня закончились.
+  function spawnBoss() {
+    var sp = ENEMY_SPAWNS[Math.floor(Math.random() * ENEMY_SPAWNS.length)];
+    var x = aligned(sp.c), y = aligned(sp.r);
+    if (rectBlocked(x, y, null)) return false;
+    var e = makeTank({
+      c: sp.c, r: sp.r, dir: 'down',
+      speed: levelConfig.speed * 1.1,
+      style: BOSS_STYLE,
+      fireDelay: Math.max(0.35, levelConfig.fire * 0.55),
+      bulletsMax: 2,
+      hp: 3,
+      isBoss: true
+    });
+    e.spawnAnim = 0.9;
+    enemies.push(e);
+    bossSpawned = true;
+    banner('БОСС');
+    sfx('level');
+    updateHud();
+    return true;
+  }
+
   /* ---------- Уровни ---------- */
   function startLevel(i) {
     levelIndex = i;
@@ -693,6 +776,7 @@
     spawnTimer = 0.8;
     baseAlive = true;
     respawnTimer = 0;
+    bossSpawned = false;
     player = makeTank({
       c: PLAYER_SPAWN.c, r: PLAYER_SPAWN.r, dir: 'up', speed: PLAYER_SPEED,
       isPlayer: true, style: PLAYER_STYLE, fireDelay: 0.32, bulletsMax: 2, invuln: 2
@@ -924,6 +1008,7 @@
       ctx.stroke();
     }
     ctx.rotate(ang);
+    if (t.isBoss) ctx.scale(1.12, 1.12);
     ctx.fillStyle = 'rgba(0,0,0,.35)';
     ctx.fillRect(-TANK / 2 + 2, -TANK / 2 + 3, TANK, TANK);
     ctx.fillStyle = t.style.tracks;
@@ -942,7 +1027,25 @@
     ctx.fillRect(-9, -9, 18, 3);
     ctx.fillStyle = t.style.barrel;
     ctx.fillRect(-2.5, -TANK / 2 - 5, 5, 12);
+    if (t.isBoss && t.hitFlash > 0) {
+      ctx.globalAlpha = Math.min(0.75, t.hitFlash * 2.4);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-TANK / 2, -TANK / 2, TANK, TANK);
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
+    if (t.isBoss) {
+      ctx.strokeStyle = 'rgba(255,90,60,.9)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cx - TANK / 2 - 1, cy - TANK / 2 - 1, TANK + 2, TANK + 2);
+      var pipW = 6, pipGap = 3;
+      var totalW = t.maxHp * pipW + (t.maxHp - 1) * pipGap;
+      var px0 = cx - totalW / 2;
+      for (var h = 0; h < t.maxHp; h++) {
+        ctx.fillStyle = h < t.hp ? '#ffcd6b' : 'rgba(255,255,255,.18)';
+        ctx.fillRect(px0 + h * (pipW + pipGap), cy - TANK / 2 - 12, pipW, 4);
+      }
+    }
     if (t.invuln > 0 && Math.floor(t.invuln * 8) % 2 === 0) {
       ctx.strokeStyle = 'rgba(140,220,255,.9)';
       ctx.lineWidth = 2;
@@ -1019,7 +1122,12 @@
       updateParticles(dt);
       var aliveCount = 0;
       for (var k = 0; k < enemies.length; k++) if (enemies[k].alive) aliveCount++;
-      if (state === 'playing' && spawnRemaining <= 0 && aliveCount === 0) {
+      // На «боссовом» уровне последним выходит босс.
+      if (levelConfig.boss && !bossSpawned && spawnRemaining <= 0 && aliveCount === 0) {
+        if (spawnBoss()) aliveCount = 1;
+      }
+      if (state === 'playing' && spawnRemaining <= 0 && aliveCount === 0 &&
+          (!levelConfig.boss || bossSpawned)) {
         state = 'levelclear';
         levelClearTimer = 1.3;
         banner('УРОВЕНЬ ПРОЙДЕН');
