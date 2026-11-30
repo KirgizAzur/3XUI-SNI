@@ -149,6 +149,7 @@
   var state = 'ready';
   var hudIdle = true;
   var playerName = '';
+  var currentScores = [];   // нормализованная таблица рекордов (сервер + кэш)
   var levelIndex = 0, levelConfig = LEVELS[0];
   var score = 0, best = 0, lives = 3;
   var map = null, player = null, enemies = [], bullets = [], particles = [];
@@ -199,13 +200,16 @@
   }
 
   /* ---------- Хранилище ---------- */
-  // Рекорд в HUD — это лучший результат из таблицы рекордов, а не отдельное
-  // «личное» значение.
-  function recalcBest(list) {
+  // «Рекорд» в HUD — это лучший результат ТЕКУЩЕГО ника из таблицы рекордов
+  // (а не топ-1 и не отдельное личное значение).
+  function recalcBest() {
+    var name = playerName || 'Игрок';
     var top = 0;
-    for (var i = 0; i < list.length; i++) {
-      var v = parseInt(list[i].score, 10) || 0;
-      if (v > top) top = v;
+    for (var i = 0; i < currentScores.length; i++) {
+      if (currentScores[i].name === name) {
+        var v = parseInt(currentScores[i].score, 10) || 0;
+        if (v > top) top = v;
+      }
     }
     best = top;
   }
@@ -283,8 +287,9 @@
   }
 
   function applyScores(list) {
-    renderScores(list);
-    recalcBest(list);
+    currentScores = normalizeScores(list);
+    renderScores(currentScores);
+    recalcBest();
     updateHud();
   }
 
@@ -613,6 +618,7 @@
     } else {
       playerName = 'Игрок';
     }
+    recalcBest();
     score = 0;
     lives = 3;
     levelIndex = 0;
@@ -639,8 +645,9 @@
     if (!found) list.push(entry);
     list.sort(function (a, b) { return (parseInt(b.score, 10) || 0) - (parseInt(a.score, 10) || 0); });
     saveScores(list);
-    renderScores(list);
-    recalcBest(normalizeScores(list));
+    currentScores = mergeScores(currentScores, normalizeScores(list));
+    renderScores(currentScores);
+    recalcBest();
     updateHud();
     // В базу на сервер уходят только результаты с никнеймом.
     // Анонимный «Игрок» остаётся в кэше браузера под этим ником.
@@ -1046,7 +1053,8 @@
     state = 'ready';
     setText('year', new Date().getFullYear());
     renderScores();
-    recalcBest(normalizeScores(loadScores()));
+    currentScores = normalizeScores(loadScores());
+    recalcBest();
     fetchServerScores();
     updateHud();
     showOverlay('Танчики', 'Введите никнейм: с ником результат попадёт в общую таблицу. Без ника сыграете как «Игрок» — результат останется только в этом браузере.', 'Играть', newGame, { nick: true });
