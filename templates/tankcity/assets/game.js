@@ -63,14 +63,70 @@
       '..B.SSSSS.B..',
       '..B...B...B..',
       '...B.BEB.B...'
+    ],
+    [
+      '.............',
+      '.BB.BBBBB.BB.',
+      '.BB.B...B.BB.',
+      '.....B.B.....',
+      '.SS.BB.BB.SS.',
+      '..B.......B..',
+      '..B.TTT.T.B..',
+      '..B.TTT.T.B..',
+      '..B.......B..',
+      '.SS.BB.BB.SS.',
+      '.....B.B.....',
+      '..B...B...B..',
+      '...B.BEB.B...'
+    ],
+    [
+      '.............',
+      '..B.......B..',
+      '..B.BBBBB.B..',
+      '..B.B...B.B..',
+      '....B.S.B....',
+      '.BB.B.S.B.BB.',
+      '.BB...S...BB.',
+      '....B.S.B....',
+      '..B.B...B.B..',
+      '..B.BBBBB.B..',
+      '..B.......B..',
+      '..B.SBSBS.B..',
+      '...B.BEB.B...'
+    ],
+    [
+      '.............',
+      '.SSS.....SSS.',
+      '....B.B.B....',
+      '.BB.B.B.B.BB.',
+      '.BB...B...BB.',
+      '..B..B.B..B..',
+      '..B..B.B..B..',
+      '.BB...B...BB.',
+      '.BB.B...B.BB.',
+      '....B.B.B....',
+      '..B.......B..',
+      '..B.SSSSS.B..',
+      '...B.BEB.B...'
     ]
   ];
 
-  var LEVELS = [
-    { total: 9, maxAlive: 3, speed: 52, fire: 1.8, spawnGap: 1.8 },
-    { total: 11, maxAlive: 4, speed: 60, fire: 1.5, spawnGap: 1.6 },
-    { total: 13, maxAlive: 4, speed: 68, fire: 1.2, spawnGap: 1.4 }
-  ];
+  var LEVEL_COUNT = 100;
+  var LEVELS = (function () {
+    var list = [];
+    for (var i = 0; i < LEVEL_COUNT; i++) {
+      var t = i / (LEVEL_COUNT - 1);            // 0 — старт, 1 — финал
+      list.push({
+        map: MAPS[i % MAPS.length],             // карты идут по кругу
+        total: 9 + Math.round(t * 31),          // 9 → 40 врагов за уровень
+        maxAlive: 3 + Math.round(t * 5),        // 3 → 8 врагов одновременно
+        speed: 52 + Math.round(t * 52),         // 52 → 104 px/с
+        fire: 1.8 - t * 1.25,                   // пауза между выстрелами 1.8 → 0.55 с
+        spawnGap: 1.8 - t * 1.05                // интервал спавна 1.8 → 0.75 с
+      });
+    }
+    return list;
+  })();
 
   var PLAYER_STYLE = { tracks: '#123524', hull: '#3fae67', turret: '#6be08f', barrel: '#c8ffe0' };
   var ENEMY_STYLES = [
@@ -91,6 +147,7 @@
   };
 
   var state = 'ready';
+  var hudIdle = true;
   var playerName = '';
   var levelIndex = 0, levelConfig = LEVELS[0];
   var score = 0, best = 0, lives = 3;
@@ -520,7 +577,8 @@
   function startLevel(i) {
     levelIndex = i;
     levelConfig = LEVELS[i];
-    map = parseMap(MAPS[i]);
+    map = parseMap(levelConfig.map);
+    hudIdle = false;
     enemies = [];
     bullets = [];
     particles = [];
@@ -609,6 +667,15 @@
 
   /* ---------- HUD и оверлей ---------- */
   function updateHud() {
+    if (hudIdle) {
+      setText('hudName', '—');
+      setText('hudScore', '—');
+      setText('hudBest', '—');
+      setText('hudLevel', '—');
+      setText('hudEnemies', '—');
+      setText('hudLives', '—');
+      return;
+    }
     setText('hudName', playerName || '—');
     setText('hudScore', score);
     setText('hudBest', best);
