@@ -224,7 +224,7 @@
         speed: 52 + Math.round(t * 52),         // 52 → 104 px/с
         fire: 1.8 - t * 1.25,                   // пауза между выстрелами 1.8 → 0.55 с
         spawnGap: 1.8 - t * 1.05,               // интервал спавна 1.8 → 0.75 с
-        smart: t,                               // «ум» врагов: 0 → 1
+        bossTier: boss ? Math.floor((i + 1) / 10) : 0,   // 1..10 — насколько силён босс
         boss: boss
       });
     }
@@ -649,45 +649,31 @@
       if (!rectBlocked(e.x + DX[d] * 6, e.y + DY[d] * 6, e)) free.push(d);
     });
     if (!free.length) return e.dir;
-
-    var smart = levelConfig.smart || 0;
-    if (Math.random() < 0.55 + smart * 0.4) {
+    if (Math.random() < 0.65) {
       var ex = e.x + TANK / 2, ey = e.y + TANK / 2;
-      var tx, ty;
-      if (player && player.alive && Math.random() < smart * 0.6) {
-        // Умные враги охотятся именно на игрока, а не только на базу.
-        tx = player.x + TANK / 2;
-        ty = player.y + TANK / 2;
-      } else {
-        tx = BASE_C * TILE + TILE / 2;
-        ty = BASE_R * TILE + TILE / 2;
-      }
-      var dx = tx - ex, dy = ty - ey;
+      var bx = BASE_C * TILE + TILE / 2, by = BASE_R * TILE + TILE / 2;
+      var dx = bx - ex, dy = by - ey;
       var want = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
       if (free.indexOf(want) >= 0) return want;
-      // Иначе — свободное направление, ближайшее к цели.
-      var best = free[0], bestD = Infinity;
-      for (var i = 0; i < free.length; i++) {
-        var d = free[i];
-        var dist = Math.abs(tx - (ex + DX[d] * TILE)) + Math.abs(ty - (ey + DY[d] * TILE));
-        if (dist < bestD) { bestD = dist; best = d; }
-      }
-      return best;
     }
     return free[Math.floor(Math.random() * free.length)];
   }
 
-  // Босс умнее: идёт за игроком (или к базе), а не просто «куда-нибудь».
+  // Босс умнее: идёт за игроком (или к базе), а с ростом «тира» — ещё и с
+  // упреждением, и реже ошибается с направлением.
   function bossChooseDir(e) {
+    var tier = Math.min(10, Math.max(1, e.tier || 1));
     var free = [];
     ['up', 'right', 'down', 'left'].forEach(function (d) {
       if (!rectBlocked(e.x + DX[d] * 6, e.y + DY[d] * 6, e)) free.push(d);
     });
     if (!free.length) return e.dir;
+
     var tx, ty;
     if (player && player.alive) {
-      tx = player.x + TANK / 2;
-      ty = player.y + TANK / 2;
+      var lead = tier >= 4 ? TILE * 0.5 : 0;   // упреждение по движению игрока
+      tx = player.x + TANK / 2 + (player.dir ? DX[player.dir] * lead : 0);
+      ty = player.y + TANK / 2 + (player.dir ? DY[player.dir] * lead : 0);
     } else {
       tx = BASE_C * TILE + TILE / 2;
       ty = BASE_R * TILE + TILE / 2;
@@ -696,15 +682,36 @@
     var horiz = dx > 0 ? 'right' : 'left';
     var vert = dy > 0 ? 'down' : 'up';
     var order = Math.abs(dx) > Math.abs(dy) ? [horiz, vert] : [vert, horiz];
-    for (var i = 0; i < order.length; i++) {
-      if (free.indexOf(order[i]) >= 0) return order[i];
+
+    if (Math.random() < 0.55 + tier * 0.04) {
+      for (var i = 0; i < order.length; i++) {
+        if (free.indexOf(order[i]) >= 0) return order[i];
+      }
+      var best = free[0], bestD = Infinity;
+      for (var k = 0; k < free.length; k++) {
+        var d = free[k];
+        var dist = Math.abs(tx - (e.x + TANK / 2 + DX[d] * TILE)) + Math.abs(ty - (e.y + TANK / 2 + DY[d] * TILE));
+        if (dist < bestD) { bestD = dist; best = d; }
+      }
+      return best;
     }
     return free[Math.floor(Math.random() * free.length)];
   }
 
   function enemyAims(e) {
-    var smart = levelConfig.smart || 0;
-    var tol = TILE * (0.6 + smart * 0.5);   // с ростом уровня стреляют «по линии шире»
+    var ex = e.x + TANK / 2, ey = e.y + TANK / 2;
+    if (player && player.alive) {
+      var px = player.x + TANK / 2, py = player.y + TANK / 2;
+      if (Math.abs(ex - px) < TILE * 0.6 || Math.abs(ey - py) < TILE * 0.6) return true;
+    }
+    var bx = BASE_C * TILE + TILE / 2, by = BASE_R * TILE + TILE / 2;
+    return Math.abs(ex - bx) < TILE * 0.6 || Math.abs(ey - by) < TILE * 0.6;
+  }
+
+  // Прицел босса: чем выше его «тир», тем шире он ловит игрока на линии.
+  function bossAims(e) {
+    var tier = e.tier || 1;
+    var tol = TILE * (0.75 + tier * 0.04);
     var ex = e.x + TANK / 2, ey = e.y + TANK / 2;
     if (player && player.alive) {
       var px = player.x + TANK / 2, py = player.y + TANK / 2;
@@ -720,14 +727,18 @@
     if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
 
     if (e.isBoss) {
-      // Босс: чаще стреляет, видит игрока, ходит активнее.
+      // Босс: чем выше «тир», тем чаще стреляет и быстрее реагирует.
+      var tier = Math.min(10, Math.max(1, e.tier || 1));
       e.fireCd = Math.max(0, e.fireCd - dt);
       if (e.fireCd <= 0) {
-        if (enemyAims(e) || Math.random() < 0.7) fire(e);
+        if (bossAims(e) || Math.random() < 0.6 + tier * 0.03) fire(e);
         else e.fireCd = 0.15;
       }
       e.dirTimer -= dt;
-      if (e.dirTimer <= 0) { e.dir = bossChooseDir(e); e.dirTimer = 0.35 + Math.random() * 0.5; }
+      if (e.dirTimer <= 0) {
+        e.dir = bossChooseDir(e);
+        e.dirTimer = Math.max(0.15, 0.45 - tier * 0.025) + Math.random() * Math.max(0.15, 0.5 - tier * 0.02);
+      }
       var movedB = moveTank(e, dt);
       if (!movedB) { e.dir = bossChooseDir(e); e.dirTimer = 0.1; }
       return;
@@ -735,16 +746,11 @@
 
     e.fireCd = Math.max(0, e.fireCd - dt);
     if (e.fireCd <= 0) {
-      var smart = levelConfig.smart || 0;
-      if (enemyAims(e) || Math.random() < 0.35 + smart * 0.5) fire(e);
+      if (enemyAims(e) || Math.random() < 0.5) fire(e);
       else e.fireCd = 0.25;
     }
     e.dirTimer -= dt;
-    if (e.dirTimer <= 0) {
-      var smart2 = levelConfig.smart || 0;
-      e.dir = chooseDir(e);
-      e.dirTimer = 0.6 - smart2 * 0.35 + Math.random() * (1.4 - smart2 * 0.8);
-    }
+    if (e.dirTimer <= 0) { e.dir = chooseDir(e); e.dirTimer = 0.6 + Math.random() * 1.4; }
     var moved = moveTank(e, dt);
     if (!moved) { e.dir = chooseDir(e); e.dirTimer = 0.2; }
   }
@@ -767,19 +773,22 @@
   }
 
   // Босс выходит последним: когда обычные враги уровня закончились.
+  // Чем выше «тир» (10-й уровень → 1, 100-й → 10), тем он быстрее и злее.
   function spawnBoss() {
+    var tier = Math.min(10, Math.max(1, levelConfig.bossTier || 1));
     var sp = ENEMY_SPAWNS[Math.floor(Math.random() * ENEMY_SPAWNS.length)];
     var x = aligned(sp.c), y = aligned(sp.r);
     if (rectBlocked(x, y, null)) return false;
     var e = makeTank({
       c: sp.c, r: sp.r, dir: 'down',
-      speed: levelConfig.speed * 1.1,
+      speed: Math.min(140, levelConfig.speed * (1.08 + tier * 0.035)),
       style: BOSS_STYLE,
-      fireDelay: Math.max(0.35, levelConfig.fire * 0.55),
-      bulletsMax: 2,
+      fireDelay: Math.max(0.3, levelConfig.fire * (0.65 - tier * 0.03)),
+      bulletsMax: tier >= 6 ? 3 : 2,
       hp: 3,
       isBoss: true
     });
+    e.tier = tier;
     e.spawnAnim = 0.9;
     enemies.push(e);
     bossSpawned = true;
