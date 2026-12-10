@@ -255,6 +255,7 @@
   var playerName = '';
   var currentScores = [];   // таблица с сервера (или из кэша, если сервер недоступен)
   var serverOnline = false; // сервер отдал рекорды — таблица считается серверной
+  var serverPending = false; // запрос к серверу ещё в пути: кэш на экран не подставляем
   var sessionToken = null;  // подписанное сервером время старта партии
   var sessionPromise = null;
   var postPending = false;
@@ -321,7 +322,11 @@
   // «Игроку» сервер результатов не хранит, поэтому ему — кэш.
   function recalcBest() {
     var name = playerName || 'Игрок';
-    var list = (serverOnline && name !== 'Игрок') ? currentScores : currentScores.concat(loadScores());
+    // Локальный кэш учитываем только для «Игрока» (сервер его не хранит) и
+    // когда сервер точно не ответил: иначе правка localStorage поднимала бы
+    // «Рекорд» в HUD.
+    var useLocal = (name === 'Игрок') || (!serverOnline && !serverPending);
+    var list = useLocal ? currentScores.concat(loadScores()) : currentScores;
     var top = 0;
     for (var i = 0; i < list.length; i++) {
       if (list[i].name === name) {
@@ -412,6 +417,16 @@
     });
   }
 
+  // Пока сервер не ответил, общую таблицу не заполняем даже из кэша: иначе на
+  // долю секунды мелькали бы локальные записи (в том числе анонимный «Игрок»),
+  // а потом исчезали. Пустая таблица без «Пока пусто» выглядит спокойнее.
+  function showScoresLoading() {
+    var body = document.getElementById('scoresBody');
+    var empty = document.getElementById('scoresEmpty');
+    if (body) body.innerHTML = '';
+    if (empty) empty.style.display = 'none';
+  }
+
   function setScoresStatus(text, kind) {
     var el = document.getElementById('scoresStatus');
     if (!el) return;
@@ -499,6 +514,7 @@
   }
 
   function applyScores(list) {
+    serverPending = false;
     serverOnline = true;
     currentScores = normalizeScores(list);
     renderScores(currentScores);
@@ -508,6 +524,7 @@
   }
 
   function goOffline(reason) {
+    serverPending = false;
     serverOnline = false;
     currentScores = normalizeScores(loadScores());
     renderScores(currentScores);
@@ -522,6 +539,7 @@
       goOffline('Браузер не поддерживает fetch — рекорды только в этом браузере.');
       return;
     }
+    serverPending = true;
     fetch(API_URL + '?health=1&t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (health) {
@@ -995,9 +1013,9 @@
     if (!found) list.push(entry);
     list.sort(function (a, b) { return (parseInt(b.score, 10) || 0) - (parseInt(a.score, 10) || 0); });
     saveScores(list);
-    // Пока сервер не ответил, таблицу из кэша можно обновить только когда она
-    // целиком локальная. Серверную таблицу перерисует fetchServerScores().
-    if (!serverOnline) {
+    // Пока идёт запрос к серверу, таблицу из кэша не трогаем: её перерисует
+    // fetchServerScores(), когда ответит (или goOffline(), если сервера нет).
+    if (!serverOnline && !serverPending) {
       currentScores = normalizeScores(list);
       renderScores(currentScores);
     }
@@ -1427,9 +1445,10 @@
     baseAlive = true;
     state = 'ready';
     serverOnline = false;
+    serverPending = false;
     setText('year', new Date().getFullYear());
-    renderScores();
-    currentScores = normalizeScores(loadScores());
+    showScoresLoading();
+    currentScores = [];
     recalcBest();
     fetchServerScores();
     updateHud();
