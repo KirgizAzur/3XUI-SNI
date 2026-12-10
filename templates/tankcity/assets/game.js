@@ -253,7 +253,11 @@
   var state = 'ready';
   var hudIdle = true;
   var playerName = '';
-  var currentScores = [];   // нормализованная таблица рекордов (сервер + кэш)
+  var currentScores = [];   // таблица с сервера (или из кэша, если сервер недоступен)
+  var serverOnline = false; // сервер отдал рекорды — таблица считается серверной
+  var sessionToken = null;  // подписанное сервером время старта партии
+  var sessionPromise = null;
+  var postPending = false;
   var levelIndex = 0, levelConfig = LEVELS[0];
   var score = 0, best = 0, lives = 3;
   var map = null, player = null, enemies = [], bullets = [], particles = [];
@@ -312,12 +316,16 @@
   /* ---------- Хранилище ---------- */
   // «Рекорд» в HUD — это лучший результат ТЕКУЩЕГО ника из таблицы рекордов
   // (а не топ-1 и не отдельное личное значение).
+  // У ника с сервера берём только серверную таблицу: локальный кэш браузера
+  // правится через DevTools и на экран попадать не должен. Анонимному
+  // «Игроку» сервер результатов не хранит, поэтому ему — кэш.
   function recalcBest() {
     var name = playerName || 'Игрок';
+    var list = (serverOnline && name !== 'Игрок') ? currentScores : currentScores.concat(loadScores());
     var top = 0;
-    for (var i = 0; i < currentScores.length; i++) {
-      if (currentScores[i].name === name) {
-        var v = parseInt(currentScores[i].score, 10) || 0;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].name === name) {
+        var v = parseInt(list[i].score, 10) || 0;
         if (v > top) top = v;
       }
     }
@@ -329,6 +337,55 @@
   var API_URL = 'api.php';
   function loadScores() { try { var a = JSON.parse(localStorage.getItem('tankcity.scores') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function saveScores(a) { try { localStorage.setItem('tankcity.scores', JSON.stringify(a.slice(0, 8))); } catch (e) {} }
+
+  // Сервер выдаёт подписанный токен старта партии: по нему он потом проверяет,
+  // что заявленные очки и уровень физически можно было набрать за прошедшее
+  // время. Без токена результат на сервер не принимается.
+  function startSession() {
+    sessionToken = null;
+    sessionPromise = null;
+    if (typeof fetch !== 'function') return;
+    try {
+      sessionPromise = fetch(API_URL + '?start=1&t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+        .then(function (data) {
+          if (!data || data.ok !== true || typeof data.token !== 'string' || !data.token) {
+            throw new Error('bad start');
+          }
+          sessionToken = data.token;
+          return sessionToken;
+        });
+      sessionPromise.catch(function () { sessionToken = null; });
+    } catch (e) {
+      sessionPromise = null;
+    }
+  }
+
+  // Дождаться токена, но не дольше четырёх секунд: партия может закончиться
+  // раньше, чем ответит сервер.
+  function sessionTokenReady() {
+    if (sessionToken) return Promise.resolve(sessionToken);
+    if (!sessionPromise) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        resolve(sessionToken);
+      }, 4000);
+      sessionPromise.then(function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(sessionToken);
+      }, function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(null);
+      });
+    });
+  }
   function fmtDate(d) {
     var dd = ('0' + d.getDate()).slice(-2), mm = ('0' + (d.getMonth() + 1)).slice(-2);
     return dd + '.' + mm + '.' + d.getFullYear();
@@ -392,21 +449,77 @@
     return out.slice(0, 50);
   }
 
-  function mergeScores(server, local) {
-    return normalizeScores(server.concat(local));
+  // Локальный кэш — личный запас на случай, когда сервер недоступен или игрок
+  // играет без ника. В общую таблицу он не подмешивается: иначе достаточно
+  // поправить localStorage через DevTools, чтобы «рекорд» появился на странице.
+  function localBestOf(name) {
+    var list = loadScores();
+    var topScore = 0, topLevel = 1;
+    for (var i = 0; i < list.length; i++) {
+      var row = list[i];
+      if (!row || row.name !== name) continue;
+      var v = parseInt(row.score, 10) || 0;
+      if (v > topScore) { topScore = v; topLevel = parseInt(row.level, 10) || 1; }
+    }
+    return { score: topScore, level: topLevel };
+  }
+
+  function serverBestOf(name) {
+    var top = 0;
+    for (var i = 0; i < currentScores.length; i++) {
+      if (currentScores[i].name === name) top = parseInt(currentScores[i].score, 10) || 0;
+    }
+    return top;
+  }
+
+  function setScoresNote(text) {
+    var el = document.getElementById('scoresNote');
+    if (!el) return;
+    if (!text) {
+      el.textContent = '';
+      el.style.display = 'none';
+      return;
+    }
+    el.textContent = text;
+    el.style.display = '';
+  }
+
+  // Результат, оставшийся только в браузере (без ника, без серверной сессии или
+  // отклонённый сервером), показываем отдельной строкой — но не в таблице.
+  function updateScoresNote() {
+    if (!serverOnline || postPending) return;
+    var name = playerName || 'Игрок';
+    var local = localBestOf(name);
+    if (!local.score || local.score <= serverBestOf(name)) {
+      setScoresNote('');
+      return;
+    }
+    setScoresNote('Ваш результат — ' + local.score + ' очков, уровень ' + local.level +
+      ' — сохранён только в этом браузере и в общую таблицу не попал.');
   }
 
   function applyScores(list) {
+    serverOnline = true;
     currentScores = normalizeScores(list);
     renderScores(currentScores);
     recalcBest();
     updateHud();
+    updateScoresNote();
+  }
+
+  function goOffline(reason) {
+    serverOnline = false;
+    currentScores = normalizeScores(loadScores());
+    renderScores(currentScores);
+    recalcBest();
+    updateHud();
+    setScoresNote('');
+    setScoresStatus(reason, 'warn');
   }
 
   function fetchServerScores() {
     if (typeof fetch !== 'function') {
-      renderScores(loadScores());
-      setScoresStatus('Браузер не поддерживает fetch — рекорды только в этом браузере.', 'warn');
+      goOffline('Браузер не поддерживает fetch — рекорды только в этом браузере.');
       return;
     }
     fetch(API_URL + '?health=1&t=' + Date.now(), { cache: 'no-store' })
@@ -429,29 +542,43 @@
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (data) {
         if (!data || !Array.isArray(data.scores)) throw new Error('bad json');
-        applyScores(mergeScores(data.scores, loadScores()));
+        applyScores(data.scores);
       })
       .catch(function () {
-        renderScores(loadScores());
-        setScoresStatus('Сервер рекордов недоступен: PHP не выполняется или api.php не найден. Результаты сохраняются только в этом браузере.', 'warn');
+        goOffline('Сервер рекордов недоступен: PHP не выполняется или api.php не найден. Результаты сохраняются только в этом браузере.');
       });
   }
 
   function postScore(entry) {
     if (typeof fetch !== 'function') return;
     if (!entry || entry.name === 'Игрок') return;
-    try {
+    postPending = true;
+    sessionTokenReady().then(function (token) {
+      if (!token) {
+        // Сервер не выдал игровую сессию — результат остаётся локальным.
+        postPending = false;
+        updateScoresNote();
+        return;
+      }
       fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: entry.name, score: entry.score, level: entry.level })
+        body: JSON.stringify({ name: entry.name, score: entry.score, level: entry.level, token: token })
       }).then(function (r) {
         if (!r || !r.ok) throw new Error('http');
+        return r.json();
+      }).then(function (data) {
+        if (!data || data.ok !== true) throw new Error('rejected');
+        postPending = false;
         fetchServerScores();
       }).catch(function () {
-        setScoresStatus('Не удалось сохранить результат на сервер — он сохранён только в этом браузере.', 'warn');
+        postPending = false;
+        updateScoresNote();
       });
-    } catch (e) {}
+    }, function () {
+      postPending = false;
+      updateScoresNote();
+    });
   }
 
   /* ---------- Геометрия / столкновения ---------- */
@@ -847,6 +974,7 @@
     baseAlive = true;
     respawnTimer = 0;
     dirStack.length = 0;
+    startSession();
     startLevel(0);
   }
 
@@ -867,13 +995,19 @@
     if (!found) list.push(entry);
     list.sort(function (a, b) { return (parseInt(b.score, 10) || 0) - (parseInt(a.score, 10) || 0); });
     saveScores(list);
-    currentScores = mergeScores(currentScores, normalizeScores(list));
-    renderScores(currentScores);
+    // Пока сервер не ответил, таблицу из кэша можно обновить только когда она
+    // целиком локальная. Серверную таблицу перерисует fetchServerScores().
+    if (!serverOnline) {
+      currentScores = normalizeScores(list);
+      renderScores(currentScores);
+    }
     recalcBest();
     updateHud();
-    // В базу на сервер уходят только результаты с никнеймом.
-    // Анонимный «Игрок» остаётся в кэше браузера под этим ником.
+    // В базу на сервер уходят только результаты с никнеймом: сервер проверит
+    // игровую сессию и правдоподобность очков. Анонимный «Игрок» остаётся
+    // в кэше браузера под этим ником.
     if (entry.name !== 'Игрок') postScore(entry);
+    updateScoresNote();
   }
 
   function endGame(title, text) {
@@ -1292,6 +1426,7 @@
     spawnRemaining = levelConfig.total;
     baseAlive = true;
     state = 'ready';
+    serverOnline = false;
     setText('year', new Date().getFullYear());
     renderScores();
     currentScores = normalizeScores(loadScores());

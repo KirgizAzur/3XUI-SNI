@@ -5,3 +5,7 @@ desktop.ini
 # Python
 __pycache__/
 *.pyc
+
+# tankcity создаёт при первом запуске
+templates/tankcity/scores.key.php
+templates/tankcity/scores.json.tmp

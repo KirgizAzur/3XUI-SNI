@@ -189,6 +189,7 @@ kbd {
 .scores-status { font-size: 13px; color: var(--dim); margin: -6px 0 16px; line-height: 1.45; }
 .scores-status.warn { color: var(--amber); }
 .scores-status.err { color: var(--red); }
+.scores-status.note { color: var(--muted); }
 
 /* ---------- Footer ---------- */
 .site-footer { margin-top: 56px; border-top: 1px solid var(--line); padding: 28px 0 36px; }

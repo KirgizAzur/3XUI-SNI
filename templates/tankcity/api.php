@@ -5,6 +5,7 @@
  * Ничего устанавливать не нужно: положите папку шаблона на любой хостинг с PHP,
  * и рекорды начнут сохраняться в scores.json рядом с этим файлом.
  *
+ *   GET  api.php?start=1    -> {"ok": true, "token": "...", "ttl": 10800}
  *   GET  api.php            -> {"scores": [...], "total": N}
  *   POST api.php            -> {"ok": true, "entry": {...}}
  *   GET  api.php?health=1   -> {"ok": true}
@@ -20,8 +21,28 @@ const MAX_STORED = 500;
 const COMPACT_TO = 200;
 const MAX_BODY = 4096;
 const MAX_SCORE = 10000000;
-const MAX_LEVEL = 99;
+const MAX_LEVEL = 100;      // уровней в игре ровно столько
 const MAX_NAME = 16;
+
+/*
+ * Проверка результата.
+ *
+ * Партия целиком считается в браузере, поэтому сервер не может пересчитать её
+ * по шагам. Зато он знает время, прошедшее с выдачи игровой сессии (токена),
+ * и знает экономику игры: сколько врагов на каждом уровне и сколько очков они
+ * дают. Результат, который за это время физически не набрать, отклоняется.
+ *
+ * Правила намеренно мягкие: честная партия укладывается в них всегда, а
+ * «9999999 очков из консоли браузера» — нет.
+ *
+ * Значения дублируют LEVELS из assets/game.js. Если там поменяются количество
+ * врагов или награда за босса, поправьте level_enemies() и level_max_score().
+ */
+const LEVEL_COUNT = 100;
+const SESSION_TTL = 10800;          // 3 часа: дольше одна партия не идёт
+const MIN_SESSION = 6;              // раньше этого результат принимать нельзя
+const SECONDS_PER_LEVEL = 6;        // минимум времени на один пройденный уровень
+const MAX_POINTS_PER_SECOND = 400;  // потолок очков в секунду (4 танка в секунду)
 
 $DATA_FILE = __DIR__ . '/scores.json';
 
@@ -66,6 +87,229 @@ function norm_level($raw): int
     return max(1, min($level, MAX_LEVEL));
 }
 
+/* ---------- Сессии и подпись ---------- */
+
+function b64url_encode(string $raw): string
+{
+    return rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+}
+
+function b64url_decode(string $text): ?string
+{
+    $pad = strlen($text) % 4;
+    if ($pad > 0) {
+        $text .= str_repeat('=', 4 - $pad);
+    }
+    $raw = base64_decode(strtr($text, '-_', '+/'), true);
+    return $raw === false ? null : $raw;
+}
+
+/**
+ * Где искать секретный ключ подписи: [файл, формат].
+ *
+ * Основное место — рядом с api.php, файл с расширением .php: если сервер вдруг
+ * отдаёт .php как статику, ключ виден не будет. Запасное место — системный tmp:
+ * на хостинге каталог сайта может быть закрыт на запись, а scores.json при этом
+ * writable (документированный случай «chmod 666 scores.json»), и без ключа
+ * общие рекорды перестали бы работать совсем. В tmp ключ лежит обычным текстом
+ * и читается без include: подставлять оттуда PHP-код нельзя.
+ */
+function key_files(string $dir): array
+{
+    return [
+        [$dir . '/scores.key.php', 'php'],
+        [sys_get_temp_dir() . '/tankcity-' . substr(sha1(__FILE__ . '|' . $dir), 0, 16) . '.key', 'text'],
+    ];
+}
+
+/**
+ * Секретный ключ подписи. Файл создаётся при первом запуске и больше не
+ * меняется: по нему проверяются все выданные игровые сессии.
+ */
+function secret_key(string $dir): ?string
+{
+    $files = key_files($dir);
+    foreach ($files as $candidate) {
+        if (!is_file($candidate[0])) {
+            continue;
+        }
+        $raw = $candidate[1] === 'php' ? @include $candidate[0] : @file_get_contents($candidate[0]);
+        $key = is_string($raw) ? trim($raw) : '';
+        if (preg_match('/^[0-9a-f]{64}$/', $key)) {
+            return $key;
+        }
+    }
+    try {
+        $key = bin2hex(random_bytes(32));
+    } catch (Throwable $e) {
+        return null;
+    }
+    foreach ($files as $candidate) {
+        $body = $candidate[1] === 'php'
+            ? "<?php\n"
+                . "// Ключ подписи игровых сессий. Не удаляйте: без него новые рекорды не примутся.\n"
+                . "// Расширение .php — чтобы сервер не отдавал файл как текст.\n"
+                . "return '" . $key . "';\n"
+            : $key . "\n";
+        // Не полагаемся на is_writable(): на части хостингов и в Windows она
+        // врёт. Пробуем записать и смотрим на результат.
+        if (@file_put_contents($candidate[0], $body, LOCK_EX) === false) {
+            continue;
+        }
+        @chmod($candidate[0], 0600);
+        return $key;
+    }
+    return null;
+}
+
+/**
+ * Можно ли писать в файл (или создать его). is_writable() не везде правдива,
+ * поэтому дополнительно пробуем открыть файл на запись.
+ */
+function can_write_file(string $file): bool
+{
+    if (is_writable($file)) {
+        return true;
+    }
+    $fp = @fopen($file, 'ab');
+    if ($fp === false) {
+        return false;
+    }
+    fclose($fp);
+    return true;
+}
+
+/**
+ * Можно ли создавать файлы в каталоге: пробуем создать и сразу удалить пустой.
+ */
+function can_write_dir(string $dir): bool
+{
+    if (is_writable($dir)) {
+        return true;
+    }
+    try {
+        $probe = $dir . '/.write-check-' . bin2hex(random_bytes(4));
+    } catch (Throwable $e) {
+        return false;
+    }
+    if (@file_put_contents($probe, '') === false) {
+        return false;
+    }
+    @unlink($probe);
+    return true;
+}
+
+/**
+ * Токен начала партии: время выдачи и случайный nonce под HMAC.
+ */
+function make_token(string $key, int $issued): string
+{
+    try {
+        $nonce = bin2hex(random_bytes(8));
+    } catch (Throwable $e) {
+        $nonce = substr(hash('sha256', uniqid((string) mt_rand(), true)), 0, 16);
+    }
+    $payload = $issued . '.' . $nonce;
+    $sig = hash_hmac('sha256', $payload, $key, true);
+    return b64url_encode($payload) . '.' . b64url_encode($sig);
+}
+
+/**
+ * Время выдачи токена или null, если подпись не сходится.
+ */
+function token_issued(string $token, string $key): ?int
+{
+    $parts = explode('.', $token);
+    if (count($parts) !== 2) {
+        return null;
+    }
+    $payload = b64url_decode($parts[0]);
+    $sig = b64url_decode($parts[1]);
+    if ($payload === null || $sig === null || $sig === '') {
+        return null;
+    }
+    if (!hash_equals(hash_hmac('sha256', $payload, $key, true), $sig)) {
+        return null;
+    }
+    $bits = explode('.', $payload);
+    if (count($bits) !== 2 || !preg_match('/^\d{1,10}$/', $bits[0]) || !preg_match('/^[0-9a-f]{16}$/', $bits[1])) {
+        return null;
+    }
+    return (int) $bits[0];
+}
+
+/* ---------- Экономика уровней (зеркало LEVELS из game.js) ---------- */
+
+function boss_level(int $index): bool
+{
+    return (($index + 1) % 10) === 0;
+}
+
+function level_enemies(int $index): int
+{
+    $t = $index / (LEVEL_COUNT - 1);
+    $total = 9 + (int) round($t * 31);
+    return boss_level($index) ? max(3, $total - 1) : $total;
+}
+
+function level_max_score(int $index): int
+{
+    return level_enemies($index) * 100 + (boss_level($index) ? 500 : 0);
+}
+
+/**
+ * Для каждого уровня (1..100): допустимый коридор очков [минимум, максимум].
+ * Минимум — все враги пройденных уровней, максимум — плюс все враги текущего.
+ */
+function score_limits(): array
+{
+    static $limits = null;
+    if ($limits !== null) {
+        return $limits;
+    }
+    $limits = [];
+    $prev = 0;
+    for ($i = 0; $i < LEVEL_COUNT; $i++) {
+        $max = level_max_score($i);
+        $limits[$i + 1] = [$prev, $prev + $max];
+        $prev += $max;
+    }
+    return $limits;
+}
+
+/**
+ * Причина отказа или null, если результат правдоподобен.
+ */
+function result_problem(int $score, int $level, int $elapsed): ?string
+{
+    if ($elapsed < MIN_SESSION) {
+        return 'too fast';
+    }
+    if ($elapsed > SESSION_TTL) {
+        return 'session expired';
+    }
+    if ($score <= 0) {
+        return 'no points';
+    }
+    if ($score % 100 !== 0) {
+        return 'bad step';
+    }
+    if ($level > 1 + intdiv($elapsed, SECONDS_PER_LEVEL)) {
+        return 'level too high';
+    }
+    if ($score > $elapsed * MAX_POINTS_PER_SECOND) {
+        return 'score too high';
+    }
+    $limits = score_limits();
+    $range = $limits[$level];
+    if ($score < $range[0] || $score > $range[1]) {
+        return 'score does not match level';
+    }
+    return null;
+}
+
+/* ---------- Таблица ---------- */
+
 /**
  * Отсортировать записи по очкам (и дате при равенстве).
  */
@@ -96,15 +340,11 @@ function best_by_name(array $rows): array
 }
 
 /**
- * Прочитать, нормализовать и свернуть записи: один ник — один лучший результат.
+ * Разобрать содержимое scores.json: нормализовать, свернуть по нику.
  */
-function read_scores(string $file): array
+function parse_scores($raw): array
 {
-    if (!is_file($file)) {
-        return [];
-    }
-    $raw = @file_get_contents($file);
-    if ($raw === false || $raw === '') {
+    if (!is_string($raw) || $raw === '') {
         return [];
     }
     $data = json_decode($raw, true);
@@ -126,6 +366,30 @@ function read_scores(string $file): array
     return best_by_name($rows);
 }
 
+/**
+ * Прочитать, нормализовать и свернуть записи: один ник — один лучший результат.
+ * Чтение идёт под разделяемой блокировкой, чтобы не поймать файл в момент
+ * перезаписи (иначе таблица на секунду могла оказаться пустой).
+ */
+function read_scores(string $file): array
+{
+    if (!is_file($file)) {
+        return [];
+    }
+    $fp = @fopen($file, 'rb');
+    if ($fp === false) {
+        return [];
+    }
+    if (flock($fp, LOCK_SH)) {
+        $raw = stream_get_contents($fp);
+        flock($fp, LOCK_UN);
+    } else {
+        $raw = stream_get_contents($fp);
+    }
+    fclose($fp);
+    return parse_scores($raw);
+}
+
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method === 'GET') {
@@ -140,14 +404,30 @@ if ($method === 'GET') {
         }
         respond(200, [
             'ok' => true,
-            'writable' => is_writable(__DIR__) || (is_file($DATA_FILE) && is_writable($DATA_FILE)),
+            'writable' => can_write_dir(__DIR__) || (is_file($DATA_FILE) && can_write_file($DATA_FILE)),
             'stored' => count($rows),
             'user' => $user,
             'dir' => __DIR__,
             'file' => is_file($DATA_FILE),
-            'file_writable' => is_file($DATA_FILE) ? is_writable($DATA_FILE) : null,
+            'file_writable' => is_file($DATA_FILE) ? can_write_file($DATA_FILE) : null,
         ]);
     }
+
+    // Начало партии: выдаём подписанное время старта. Без него результат не примут.
+    if (isset($_GET['start'])) {
+        $key = secret_key(__DIR__);
+        if ($key === null) {
+            respond(503, ['ok' => false, 'error' => 'storage not writable']);
+        }
+        $issued = time();
+        respond(200, [
+            'ok' => true,
+            'token' => make_token($key, $issued),
+            'ttl' => SESSION_TTL,
+            'now' => $issued,
+        ]);
+    }
+
     $rows = read_scores($DATA_FILE);
     respond(200, ['scores' => array_slice($rows, 0, TOP_N), 'total' => count($rows)]);
 }
@@ -175,18 +455,46 @@ if ($name === 'Игрок') {
     respond(200, ['ok' => true, 'skipped' => 'anonymous']);
 }
 
+$score = norm_score($data['score'] ?? 0);
+$level = norm_level($data['level'] ?? 1);
+
+if ($score <= 0) {
+    // Ноль очков — не результат: в таблицу такие партии не пишем.
+    respond(200, ['ok' => true, 'skipped' => 'empty']);
+}
+
+$key = secret_key(__DIR__);
+if ($key === null) {
+    respond(503, ['ok' => false, 'error' => 'storage not writable']);
+}
+
+$token = isset($data['token']) && is_string($data['token']) ? $data['token'] : '';
+$issued = $token === '' ? null : token_issued($token, $key);
+if ($issued === null) {
+    respond(422, ['ok' => false, 'error' => 'result rejected']);
+}
+
+$problem = result_problem($score, $level, time() - $issued);
+if ($problem !== null) {
+    respond(422, ['ok' => false, 'error' => 'result rejected']);
+}
+
 $entry = [
     'name' => $name,
-    'score' => norm_score($data['score'] ?? 0),
-    'level' => norm_level($data['level'] ?? 1),
+    'score' => $score,
+    'level' => $level,
     'date' => date('d.m.Y'),
 ];
 
 // Блокируем сам файл данных: отдельный lock-файл не нужен.
-// Если файл доступен на запись — открываем его; иначе открываем на чтение,
-// а обновлять будем через временный файл (нужны права на каталог).
-$canWriteInPlace = is_file($DATA_FILE) ? is_writable($DATA_FILE) : is_writable(__DIR__);
-$fp = @fopen($DATA_FILE, $canWriteInPlace ? 'c' : 'r');
+// Сначала пробуем открыть файл на запись (при необходимости он создастся).
+// Если прав на файл нет — открываем только на чтение, а обновлять будем через
+// временный файл (тогда нужны права на каталог).
+$fp = @fopen($DATA_FILE, 'c+b');
+$canWriteInPlace = $fp !== false;
+if ($fp === false) {
+    $fp = @fopen($DATA_FILE, 'r');
+}
 if ($fp === false) {
     respond(500, ['error' => 'cannot open scores.json']);
 }
@@ -195,7 +503,11 @@ if (!flock($fp, LOCK_EX)) {
     respond(500, ['error' => 'lock failed']);
 }
 
-$rows = read_scores($DATA_FILE);
+// Читаем таблицу из того же дескриптора, что и блокируем: отдельное чтение
+// файла под flock на Windows не проходит (файл занят) и вернуло бы пустой
+// список, а на Linux это лишний шанс поймать гонку.
+rewind($fp);
+$rows = parse_scores(stream_get_contents($fp));
 $found = false;
 foreach ($rows as $i => $row) {
     if ($row['name'] === $entry['name']) {
@@ -229,12 +541,13 @@ if ($json !== false) {
     // 1) Обычный путь: запись прямо в открытый файл (нужны права на scores.json).
     if ($canWriteInPlace && ftruncate($fp, 0)) {
         rewind($fp);
-        $written = (fwrite($fp, $json . "\n") !== false);
+        $payload = $json . "\n";
+        $written = (fwrite($fp, $payload) === strlen($payload));
         fflush($fp);
     }
-    // 2) Если файл только для чтения, но каталог доступен — пишем через
-    //    временный файл и заменяем (достаточно прав на каталог).
-    if (!$written && is_writable(__DIR__)) {
+    // 2) Если файл только для чтения — пишем через временный файл и заменяем
+    //    (в этом случае нужны права на каталог).
+    if (!$written) {
         $tmp = $DATA_FILE . '.tmp';
         if (@file_put_contents($tmp, $json . "\n") !== false) {
             $written = @rename($tmp, $DATA_FILE);
