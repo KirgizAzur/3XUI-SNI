@@ -29,20 +29,24 @@ const MAX_NAME = 16;
  *
  * Партия целиком считается в браузере, поэтому сервер не может пересчитать её
  * по шагам. Зато он знает время, прошедшее с выдачи игровой сессии (токена),
- * и знает экономику игры: сколько врагов на каждом уровне и сколько очков они
- * дают. Результат, который за это время физически не набрать, отклоняется.
+ * и темп игры: сколько врагов на уровне, как часто они появляются и сколько
+ * очков дают. Результат, который за это время физически не набрать, отклоняется.
  *
- * Правила намеренно мягкие: честная партия укладывается в них всегда, а
- * «9999999 очков из консоли браузера» — нет.
+ * Нижняя граница берётся не «на глаз», а из самого темпа спавна: враг не может
+ * появиться чаще, чем раз в spawnGap, а между уровнями есть пауза 1.3 с. Значит,
+ * пройти уровень быстрее, чем в нём спавнятся танки, нельзя — ни честной игре,
+ * ни скрипту. До 100-го уровня набегает около часа, и ровно столько же времени
+ * придётся выждать тому, кто захочет нарисовать себе рекорд из консоли.
  *
  * Значения дублируют LEVELS из assets/game.js. Если там поменяются количество
- * врагов или награда за босса, поправьте level_enemies() и level_max_score().
+ * врагов, интервал спавна или награда за босса, поправьте level_enemies(),
+ * level_spawn_gap() и level_max_score().
  */
 const LEVEL_COUNT = 100;
 const SESSION_TTL = 10800;          // 3 часа: дольше одна партия не идёт
 const MIN_SESSION = 6;              // раньше этого результат принимать нельзя
-const SECONDS_PER_LEVEL = 6;        // минимум времени на один пройденный уровень
-const MAX_POINTS_PER_SECOND = 400;  // потолок очков в секунду (4 танка в секунду)
+const MAX_POINTS_PER_SECOND = 150;  // потолок очков в секунду (спавн не чаще 1.33/с)
+const TIME_SLACK = 5.0;             // запас на сеть и дрожание часов, секунд
 
 $DATA_FILE = __DIR__ . '/scores.json';
 
@@ -107,19 +111,48 @@ function b64url_decode(string $text): ?string
 /**
  * Где искать секретный ключ подписи: [файл, формат].
  *
- * Основное место — рядом с api.php, файл с расширением .php: если сервер вдруг
- * отдаёт .php как статику, ключ виден не будет. Запасное место — системный tmp:
- * на хостинге каталог сайта может быть закрыт на запись, а scores.json при этом
- * writable (документированный случай «chmod 666 scores.json»), и без ключа
- * общие рекорды перестали бы работать совсем. В tmp ключ лежит обычным текстом
- * и читается без include: подставлять оттуда PHP-код нельзя.
+ * Основное место — системный tmp, вне каталога сайта. Ключ в папке сайта опасен:
+ * если веб-сервер выполняет только api.php, а остальные файлы отдаёт как статику
+ * (или у .php вообще нет обработчика), ключ можно скачать и подделать токен со
+ * старым временем старта. Запасное место — рядом с api.php: на части хостингов
+ * tmp закрыт, а каталог сайта доступен на запись (случай «chmod 666 scores.json»),
+ * и без ключа общие рекорды перестали бы работать совсем.
  */
 function key_files(string $dir): array
 {
     return [
-        [$dir . '/scores.key.php', 'php'],
         [sys_get_temp_dir() . '/tankcity-' . substr(sha1(__FILE__ . '|' . $dir), 0, 16) . '.key', 'text'],
+        [$dir . '/scores.key.php', 'php'],
     ];
+}
+
+/**
+ * Можно ли доверять файлу ключа. В общем tmp на shared-хостинге чужой
+ * пользователь может заранее создать файл с предсказуемым именем и подсунуть
+ * свой ключ — тогда он подпишет токен со старым временем старта. Поэтому
+ * принимаем только обычный файл (не ссылку) с правами без доступа для других
+ * и принадлежащий пользователю PHP. На Windows права так не проверить, там
+ * проверка пропускается.
+ */
+function key_is_trusted(string $file): bool
+{
+    if (is_link($file)) {
+        return false;
+    }
+    if (DIRECTORY_SEPARATOR !== '/') {
+        return true;
+    }
+    $mode = @fileperms($file);
+    if ($mode !== false && ($mode & 0077) !== 0) {
+        return false;
+    }
+    if (function_exists('posix_geteuid')) {
+        $owner = @fileowner($file);
+        if ($owner !== false && $owner !== posix_geteuid()) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /**
@@ -130,7 +163,7 @@ function secret_key(string $dir): ?string
 {
     $files = key_files($dir);
     foreach ($files as $candidate) {
-        if (!is_file($candidate[0])) {
+        if (!is_file($candidate[0]) || !key_is_trusted($candidate[0])) {
             continue;
         }
         $raw = $candidate[1] === 'php' ? @include $candidate[0] : @file_get_contents($candidate[0]);
@@ -258,6 +291,48 @@ function level_max_score(int $index): int
 }
 
 /**
+ * Интервал спавна врагов на уровне, секунды (1.8 на первом … 0.75 на сотом).
+ */
+function level_spawn_gap(int $index): float
+{
+    $t = $index / (LEVEL_COUNT - 1);
+    return 1.8 - $t * 1.05;
+}
+
+/**
+ * Минимальное время, за которое уровень можно пройти: первый враг появляется
+ * через 0.8 с, каждый следующий — не чаще раза в spawnGap. Раньше этого
+ * уровня физически не закончить, как ни стреляй.
+ */
+function level_min_seconds(int $index): float
+{
+    return 0.8 + max(0, level_enemies($index) - 1) * level_spawn_gap($index);
+}
+
+/**
+ * Сколько секунд минимум нужно, чтобы дойти до уровня $level и набрать на нём
+ * $score: время спавна всех пройденных уровней, паузы между уровнями (1.3 с)
+ * и время появления убитых на текущем уровне врагов.
+ */
+function min_elapsed_for(int $level, int $score): float
+{
+    $limits = score_limits();
+    $base = $limits[$level][0];
+    $kills = (int) round(($score - $base) / 100);
+    if ($kills < 0) {
+        $kills = 0;
+    }
+    $required = 1.3 * ($level - 1);
+    for ($i = 0; $i < $level - 1; $i++) {
+        $required += level_min_seconds($i);
+    }
+    if ($kills > 0) {
+        $required += 0.8 + ($kills - 1) * level_spawn_gap($level - 1);
+    }
+    return $required;
+}
+
+/**
  * Для каждого уровня (1..100): допустимый коридор очков [минимум, максимум].
  * Минимум — все враги пройденных уровней, максимум — плюс все враги текущего.
  */
@@ -294,16 +369,18 @@ function result_problem(int $score, int $level, int $elapsed): ?string
     if ($score % 100 !== 0) {
         return 'bad step';
     }
-    if ($level > 1 + intdiv($elapsed, SECONDS_PER_LEVEL)) {
-        return 'level too high';
-    }
-    if ($score > $elapsed * MAX_POINTS_PER_SECOND) {
-        return 'score too high';
-    }
     $limits = score_limits();
     $range = $limits[$level];
     if ($score < $range[0] || $score > $range[1]) {
         return 'score does not match level';
+    }
+    // Главная проверка: столько уровней и очков нельзя набрать быстрее, чем
+    // в игре успевают появляться враги. Небольшой запас — на сеть и часы.
+    if ($elapsed + TIME_SLACK < min_elapsed_for($level, $score)) {
+        return 'too fast for claimed progress';
+    }
+    if ($score > $elapsed * MAX_POINTS_PER_SECOND) {
+        return 'score too high';
     }
     return null;
 }
