@@ -185,6 +185,11 @@ kbd {
 .scores-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); color: var(--muted); }
 .scores-table td:first-child { color: var(--amber); }
 .scores-table td:last-child { color: var(--dim); text-align: right; }
+.scores-table .local-tag {
+  margin-left: .5em; padding: 1px 5px;
+  border: 1px solid var(--line2); border-radius: 4px;
+  font-size: .72em; letter-spacing: .05em; text-transform: uppercase; color: var(--dim);
+}
 .empty { color: var(--dim); font-size: 14px; padding: 14px 10px; }
 .scores-status { font-size: 13px; color: var(--dim); margin: -6px 0 16px; line-height: 1.45; }
 .scores-status.warn { color: var(--amber); }

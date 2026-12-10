@@ -411,6 +411,13 @@
         td.textContent = String(v);
         if (k === 0) td.style.color = 'var(--amber)';
         if (k === 1) td.style.color = 'var(--ink)';
+        if (k === 1 && s.local) {
+          var tag = document.createElement('span');
+          tag.className = 'local-tag';
+          tag.textContent = 'локально';
+          tag.title = 'Хранится только в этом браузере и не попадает в общую таблицу';
+          td.appendChild(tag);
+        }
         tr.appendChild(td);
       });
       body.appendChild(tr);
@@ -450,7 +457,8 @@
         name: s.name,
         score: parseInt(s.score, 10) || 0,
         level: parseInt(s.level, 10) || 1,
-        date: String(s.date || '')
+        date: String(s.date || ''),
+        local: s.local === true
       };
       if (!best[item.name]) {
         best[item.name] = item;
@@ -465,18 +473,38 @@
   }
 
   // Локальный кэш — личный запас на случай, когда сервер недоступен или игрок
-  // играет без ника. В общую таблицу он не подмешивается: иначе достаточно
-  // поправить localStorage через DevTools, чтобы «рекорд» появился на странице.
+  // играет без ника. Именные записи в общую таблицу не подмешиваются: иначе
+  // достаточно поправить localStorage через DevTools, чтобы чужой «рекорд»
+  // появился на странице. Видна только своя анонимная строка — и с пометкой.
   function localBestOf(name) {
     var list = loadScores();
-    var topScore = 0, topLevel = 1;
+    var topScore = 0, topLevel = 1, topDate = '';
     for (var i = 0; i < list.length; i++) {
       var row = list[i];
       if (!row || row.name !== name) continue;
       var v = parseInt(row.score, 10) || 0;
-      if (v > topScore) { topScore = v; topLevel = parseInt(row.level, 10) || 1; }
+      if (v > topScore) {
+        topScore = v;
+        topLevel = parseInt(row.level, 10) || 1;
+        topDate = String(row.date || '');
+      }
     }
-    return { score: topScore, level: topLevel };
+    return { score: topScore, level: topLevel, date: topDate };
+  }
+
+  // Что показываем в таблице: серверные записи плюс своя анонимная строка из
+  // кэша. Сервер её не хранит, поэтому без неё результат «Игрока» пропадал бы
+  // из таблицы совсем. Пометка «локально» отделяет её от общих рекордов.
+  function scoresView(serverRows) {
+    var rows = normalizeScores(serverRows);
+    var local = localBestOf('Игрок');
+    if (!local.score) return rows;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].name === 'Игрок') return rows;
+    }
+    rows.push({ name: 'Игрок', score: local.score, level: local.level, date: local.date, local: true });
+    rows.sort(function (a, b) { return b.score - a.score; });
+    return rows.slice(0, 50);
   }
 
   function serverBestOf(name) {
@@ -499,11 +527,15 @@
     el.style.display = '';
   }
 
-  // Результат, оставшийся только в браузере (без ника, без серверной сессии или
-  // отклонённый сервером), показываем отдельной строкой — но не в таблице.
+  // Строка «Игрок» видна в таблице (с пометкой «локально»), так что отдельное
+  // примечание нужно только для ника, чей результат сервер не принял.
   function updateScoresNote() {
     if (!serverOnline || postPending) return;
     var name = playerName || 'Игрок';
+    if (name === 'Игрок') {
+      setScoresNote('');
+      return;
+    }
     var local = localBestOf(name);
     if (!local.score || local.score <= serverBestOf(name)) {
       setScoresNote('');
@@ -517,7 +549,7 @@
     serverPending = false;
     serverOnline = true;
     currentScores = normalizeScores(list);
-    renderScores(currentScores);
+    renderScores(scoresView(currentScores));
     recalcBest();
     updateHud();
     updateScoresNote();
@@ -1013,11 +1045,15 @@
     if (!found) list.push(entry);
     list.sort(function (a, b) { return (parseInt(b.score, 10) || 0) - (parseInt(a.score, 10) || 0); });
     saveScores(list);
-    // Пока идёт запрос к серверу, таблицу из кэша не трогаем: её перерисует
+    // Пока идёт запрос к серверу, таблицу не трогаем: её перерисует
     // fetchServerScores(), когда ответит (или goOffline(), если сервера нет).
     if (!serverOnline && !serverPending) {
       currentScores = normalizeScores(list);
       renderScores(currentScores);
+    } else if (serverOnline) {
+      // Строка «Игрок» в таблице — из кэша: после партии обновляем её сразу.
+      // Именной результат появится из серверной таблицы после ответа сервера.
+      renderScores(scoresView(currentScores));
     }
     recalcBest();
     updateHud();
